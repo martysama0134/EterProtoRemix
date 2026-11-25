@@ -1,0 +1,19 @@
+{
+  "_comment": "schema: a profile name (r156, r199, r207; eterproto-cli profiles lists them) or a path. codepage: a number or the locale country (de, ro, ...). Keys starting with _ are ignored.",
+  "schema": "r156",
+  "codepage": "de",
+  "sql": {
+    "via": "ssh",
+    "host": "user@your-server",
+    "cli": "mariadb",
+    "database": "player",
+    "table_postfix": "",
+    "locale_column": "locale_name",
+    "charset": "latin1",
+    "sets_by_name": false,
+    "vnum_range_column": false,
+    "ssh_options": []
+  },
+  "_write_example": { "r207": { "mob": { "struct": "r284", "compress": "snappy" } } },
+  "_countries_example": "\"countries\": true packs every country folder (de/, it/...) by default; [\"de\", \"it\"] only those"
+}

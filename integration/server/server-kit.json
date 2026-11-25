@@ -1,0 +1,208 @@
+{
+  "eterproto": 1,
+  "extends": "r156",
+  "label": "db server kit",
+  "description": "r156 plus the db server's TItemTable / TMobTable, for eterproto-cli gen and the server kit",
+  "structs": {
+    "ItemServer": {
+      "size": 160,
+      "fields": [
+        ["vnum", "u32", "dwVnum"], ["vnum_range", "u32", "dwVnumRange"], ["name", "char[25]", "szName"],
+        ["locale_name", "char[25]", "szLocaleName"], ["type", "u8", "bType"], ["subtype", "u8", "bSubType"],
+        ["weight", "u8", "bWeight"], ["size", "u8", "bSize"], ["anti_flags", "u32", "dwAntiFlags"], ["flags", "u32", "dwFlags"],
+        ["wear_flags", "u32", "dwWearFlags"], ["immune_flags", "u32", "dwImmuneFlag"], ["gold", "u32", "dwGold"],
+        ["shop_buy_price", "u32", "dwShopBuyPrice"], ["limits", "TypeValue[2]", "aLimits"],
+        ["applies", "TypeValue[3]", "aApplies"], ["values", "i32[6]", "alValues"], ["sockets", "i32[3]", "alSockets"],
+        ["refined_vnum", "u32", "dwRefinedVnum"], ["refine_set", "u16", "wRefineSet"],
+        ["magic_pct", "u8", "bAlterToMagicItemPct"], ["specular", "u8", "bSpecular"], ["socket_pct", "u8", "bGainSocketPct"],
+        ["addon_type", "i16", "sAddonType"], ["limit_real_time_first_use_index", "i8", "cLimitRealTimeFirstUseIndex"],
+        ["limit_timer_based_on_wear_index", "i8", "cLimitTimerBasedOnWearIndex"]
+      ]
+    },
+    "MobServer": {
+      "size": 255,
+      "fields": [
+        ["vnum", "u32", "dwVnum"], ["name", "char[25]", "szName"], ["locale_name", "char[25]", "szLocaleName"],
+        ["type", "u8", "bType"], ["rank", "u8", "bRank"], ["battle_type", "u8", "bBattleType"], ["level", "u8", "bLevel"],
+        ["size", "u8", "bSize"], ["gold_min", "u32", "dwGoldMin"], ["gold_max", "u32", "dwGoldMax"], ["exp", "u32", "dwExp"],
+        ["max_hp", "u32", "dwMaxHP"], ["regen_cycle", "u8", "bRegenCycle"], ["regen_percent", "u8", "bRegenPercent"],
+        ["def", "u16", "wDef"], ["ai_flags", "u32", "dwAIFlag"], ["race_flags", "u32", "dwRaceFlag"],
+        ["immune_flags", "u32", "dwImmuneFlag"], ["str", "u8", "bStr"], ["dex", "u8", "bDex"], ["con", "u8", "bCon"],
+        ["int", "u8", "bInt"], ["damage", "u32[2]", "dwDamageRange"], ["attack_speed", "i16", "sAttackSpeed"],
+        ["move_speed", "i16", "sMovingSpeed"], ["aggressive_hp_pct", "u8", "bAggresiveHPPct"],
+        ["aggressive_sight", "u16", "wAggressiveSight"], ["attack_range", "u16", "wAttackRange"],
+        ["enchants", "i8[6]", "cEnchants"], ["resist_sword", "i8", "cResists[0]"], ["resist_twohand", "i8", "cResists[1]"],
+        ["resist_dagger", "i8", "cResists[2]"], ["resist_bell", "i8", "cResists[3]"], ["resist_fan", "i8", "cResists[4]"],
+        ["resist_bow", "i8", "cResists[5]"], ["resist_fire", "i8", "cResists[6]"], ["resist_elect", "i8", "cResists[7]"],
+        ["resist_magic", "i8", "cResists[8]"], ["resist_wind", "i8", "cResists[9]"], ["resist_poison", "i8", "cResists[10]"],
+        ["resurrection_vnum", "u32", "dwResurrectionVnum"], ["drop_item", "u32", "dwDropItemVnum"], ["mount_capacity", "u8"],
+        ["on_click", "u8", "bOnClickType"], ["empire", "u8", "bEmpire"], ["folder", "char[65]", "szFolder"],
+        ["dam_multiply", "f32", "fDamMultiply"], ["summon", "u32", "dwSummonVnum"], ["drain_sp", "u32", "dwDrainSP"],
+        ["mob_color", "u32"], ["polymorph_item", "u32", "dwPolymorphItemVnum"], ["skills", "MobSkill[5]", "Skills"],
+        ["sp_berserk", "u8", "bBerserkPoint"], ["sp_stoneskin", "u8", "bStoneSkinPoint"], ["sp_godspeed", "u8", "bGodSpeedPoint"],
+        ["sp_deathblow", "u8", "bDeathBlowPoint"], ["sp_revive", "u8", "bRevivePoint"]
+      ]
+    }
+  },
+  "protos": {
+    "item": {
+      "server": "ItemServer",
+      "columns": [
+        {
+          "txt": "ITEM_VNUM~RANGE",
+          "kind": "vnum_range",
+          "field": "vnum",
+          "range": "vnum_range",
+          "sql_range": "vnum_range",
+          "group": "Identity"
+        },
+        {"txt": "ITEM_NAME(K)", "kind": "text", "field": "name", "group": "Identity"},
+        {"txt": null, "kind": "locale_name", "group": "Identity"},
+        {"txt": "ITEM_TYPE", "kind": "enum", "tokens": "item_type", "field": "type", "required": true, "group": "Identity"},
+        {
+          "txt": "SUB_TYPE",
+          "kind": "subtype",
+          "tokens": "item_subtype",
+          "field": "subtype",
+          "required": true,
+          "group": "Identity"
+        },
+        {"txt": null, "field": "weight"},
+        {"txt": "SIZE", "group": "Identity"},
+        {
+          "txt": "ANTI_FLAG",
+          "kind": "flags",
+          "tokens": "anti_flag",
+          "field": "anti_flags",
+          "sql": "antiflag",
+          "group": "Flags & Wear"
+        },
+        {"txt": "FLAG", "kind": "flags", "tokens": "item_flag", "field": "flags", "sql": "flag", "group": "Flags & Wear"},
+        {
+          "txt": "ITEM_WEAR",
+          "kind": "flags",
+          "tokens": "wear_flag",
+          "field": "wear_flags",
+          "sql": "wearflag",
+          "group": "Flags & Wear"
+        },
+        {
+          "txt": "IMMUNE",
+          "kind": "flags",
+          "tokens": "item_immune",
+          "field": "immune_flags",
+          "sql": "immuneflag",
+          "sql_set": true,
+          "group": "Flags & Wear"
+        },
+        {"txt": "GOLD", "group": "Economy"},
+        {"txt": "SHOP_BUY_PRICE", "group": "Economy"},
+        {"txt": "REFINE", "field": "refined_vnum", "group": "Misc"},
+        {"txt": "REFINESET", "field": "refine_set", "group": "Misc"},
+        {"txt": "MAGIC_PCT", "group": "Misc"},
+        {
+          "txt": "LIMIT_TYPE0",
+          "kind": "enum",
+          "tokens": "limit_type",
+          "field": "limits[0].type",
+          "sql": "limittype0",
+          "required": true,
+          "group": "Requirements"
+        },
+        {"txt": "LIMIT_VALUE0", "field": "limits[0].value", "sql": "limitvalue0", "group": "Requirements"},
+        {
+          "txt": "LIMIT_TYPE1",
+          "kind": "enum",
+          "tokens": "limit_type",
+          "field": "limits[1].type",
+          "sql": "limittype1",
+          "required": true,
+          "group": "Requirements"
+        },
+        {"txt": "LIMIT_VALUE1", "field": "limits[1].value", "sql": "limitvalue1", "group": "Requirements"},
+        {
+          "txt": "ADDON_TYPE0",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "field": "applies[0].type",
+          "sql": "applytype0",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE0", "field": "applies[0].value", "sql": "applyvalue0", "group": "Bonuses"},
+        {
+          "txt": "ADDON_TYPE1",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "field": "applies[1].type",
+          "sql": "applytype1",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE1", "field": "applies[1].value", "sql": "applyvalue1", "group": "Bonuses"},
+        {
+          "txt": "ADDON_TYPE2",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "field": "applies[2].type",
+          "sql": "applytype2",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE2", "field": "applies[2].value", "sql": "applyvalue2", "group": "Bonuses"},
+        {"txt": "VALUE0", "field": "values[0]", "sql": "value0", "group": "Values"},
+        {"txt": "VALUE1", "field": "values[1]", "sql": "value1", "group": "Values"},
+        {"txt": "VALUE2", "field": "values[2]", "sql": "value2", "group": "Values"},
+        {"txt": "VALUE3", "field": "values[3]", "sql": "value3", "group": "Values"},
+        {"txt": "VALUE4", "field": "values[4]", "sql": "value4", "group": "Values"},
+        {"txt": "VALUE5", "field": "values[5]", "sql": "value5", "group": "Values"},
+        {"txt": "Specular", "group": "Misc"},
+        {"txt": "SOCKET", "field": "socket_pct", "group": "Misc"},
+        {"txt": "ATTU_ADDON", "field": "addon_type", "group": "Misc"},
+        {"txt": null, "field": "limit_real_time_first_use_index", "sql": null},
+        {"txt": null, "field": "limit_timer_based_on_wear_index", "sql": null}
+      ],
+      "rules": [
+        {"rule": "clamp", "column": "size", "min": 1, "max": 3, "when": ["server"]},
+        {
+          "rule": "index_of",
+          "target": "limit_real_time_first_use_index",
+          "columns": ["limits[0].type", "limits[1].type"],
+          "token": "REAL_TIME_FIRST_USE",
+          "default": -1,
+          "when": ["server"]
+        },
+        {
+          "rule": "index_of",
+          "target": "limit_timer_based_on_wear_index",
+          "columns": ["limits[0].type", "limits[1].type"],
+          "token": "TIMER_BASED_ON_WEAR",
+          "default": -1,
+          "when": ["server"]
+        },
+        {"rule": "sell_price_check", "gold": "gold", "price": "shop_buy_price", "divide": 5, "when": ["server"]},
+        {
+          "rule": "clear_if_equal",
+          "a": "limits[0].type",
+          "b": "limits[1].type",
+          "except": "LIMIT_NONE",
+          "clear": ["limits[1].type", "limits[1].value"],
+          "when": ["sql"]
+        },
+        {"rule": "default_vnum_range", "column": "type", "equals": "ITEM_DS", "range": 99},
+        {
+          "rule": "vnum_list",
+          "column": "addon_type",
+          "span": 9,
+          "value": -1,
+          "otherwise": 0,
+          "when": ["bin"],
+          "vnums": [180, 190, 290, 1130, 1170, 2150, 2170, 3160, 3210, 5110, 5120, 7160, 6010, 6060, 6070]
+        }
+      ]
+    },
+    "mob": {
+      "server": "MobServer"
+    }
+  }
+}

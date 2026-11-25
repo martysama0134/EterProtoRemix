@@ -1,0 +1,25 @@
+# Build, package and installer output (make-installer writes to dist/)
+build/
+out/
+dist/
+vcpkg_installed/
+
+# Local reference data and working notes
+golden/
+docs/
+.superpowers/
+CLAUDE.local.md
+
+# IDE / per-user CMake state
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+*.user
+
+# Backups and temps eterproto writes next to edited protos (e.g. trying a save inside the repo)
+*.bak-*
+*.tmp
+
+# Python bytecode from the build scripts
+__pycache__/

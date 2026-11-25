@@ -1,0 +1,155 @@
+# Changelog
+
+## 2.0.0
+
+- **Profiles:** the built-in profiles are `r156` (standard, the default), `r199` (2024) and `r207` (2026), named by
+  the item struct they write; `profiles` and the GUI's Profile list show them with their label (`r207 (2026)`).
+  Structs are named by their size (`r292`) and carry a year label, shown in the `--write-struct` errors
+  (`readable: r292 (2026), r255 (standard, 2011), ...`). `r199` / `r207` use the classic txt columns; the other txt
+  layout of those clients is gone. Old profile and struct names are unknown names now: set `"schema"` to the new one
+  (`r156`, `r199` or `r207`); a packed file opened in the GUI from a folder that still names an old one says so in the
+  status line. Mob r276 files read their resists in the r284 order (RESIST_FIST first). A profile file and its structs
+  can carry a `"label"`.
+- **Client structs only:** the built-in profiles describe the client. The GUI's cell check and `update` limit a value
+  to its field in the struct the profile writes, so `r199` and `r207` check them too (before, only the standard
+  profile did). `sql create item` gives `addon_type` an `int` instead of a `smallint`. The db server structs, the two
+  limit-index columns and the `"when": ["server"]` rules moved to `integration/server/server-kit.json`, the profile the
+  server kit's `gen` commands use.
+- **LZO:** blocks are compressed and read with lzokay (MIT) instead of liblzo (GPL). The clients and files packed by
+  earlier versions read the same; new LZO blocks can differ byte-wise and be a few percent bigger.
+- **Name:** the project is now EterProto ReMIX (window title, exe version info, installer, zips). The exe names, the
+  GUI settings folder and the installer's upgrade identity stay the same.
+- **32-bit build:** each release has a setup and a portable zip for x64 and for x86:
+  `eterproto-remix-<version>-<arch>-setup.exe` and `eterproto-remix-<version>-<arch>-portable.zip`.
+- **License:** MIT. The package has `LICENSE` and `THIRD-PARTY-NOTICES.txt` (lzokay, Snappy, Dear ImGui).
+
+## 1.5.6
+
+- **Package:** the zip and the installer no longer ship `integration/server/`: it could not be built without the engine
+  headers, which they don't include.
+
+## 1.5.5
+
+- **No rows:** `pack`, `unpack` and `convert` refuse to write a file with no rows, so an emptied txt can't replace a good
+  binary (exit 2, the file stays); `--allow-empty` writes it. A txt without even a header is an error, also for `check`,
+  and `check` warns about a header with no rows. Country mode and the GUI's pack refuse too.
+- **Vnums:** a vnum below 0 or above 4294967295 is an invalid vnum in the txt, in SQL and in the GUI, instead of wrapping
+  to another vnum in the binary. `--lenient` and the GUI skip that row.
+- **Duplicate vnums:** `check`, `pack`, `unpack` and `convert` warn about them; before, only `diff` did.
+- **check:** it also reports what `pack` would: names cut to fit (warning) and values too wide for their field (error).
+- **Backups:** a save that can't replace a file (read-only, locked) no longer leaves a `.bak` of it behind.
+
+## 1.5.4
+
+- **Profiles:** the GUI profile list and `eterproto-cli profiles` show the struct sizes each profile writes
+  (`item r207, mob r292`); `profiles --json` has them as `structs`.
+
+## 1.5.3
+
+- **GUI mass update:** an Examples list next to History, with ready statements for items (weapon and armour
+  VALUE0-VALUE5, level requirement, prices, quest flags) and mobs (EXP, gold, HP, AGGR); only those the profile's
+  columns can run are listed. On item_proto the form starts on GOLD instead of SIZE.
+
+## 1.5.2
+
+- **GUI:** File > Close closes every open file without leaving the program (unsaved changes are asked about first);
+  what opens next starts from scratch, with nothing kept from the closed folder.
+
+## 1.5.1
+
+- **GUI single files:** a proto txt is recognised by its header, so `item_proto (1).txt` opens (and saves) itself
+  with `item_names (1).txt` when there is one; a text file that only has "item" in its name is refused. A packed file
+  of the other proto from the same folder becomes a second tab even when it needs another profile; one of a proto
+  already open replaces only that tab. File > Reload re-reads packed files. File > Open file lists all files. Files
+  dropped together while the unsaved-changes prompt is up wait for it.
+- **Fixes:** a partial country names file dropped on a tab no longer loses, on save, the country names it lacks; a
+  country file from another folder is merged into the workspace's own file instead of becoming the file saved. A
+  name ending in a space is quoted at the end of a names line, so it survives binary -> txt -> binary.
+
+## 1.5.0
+
+- **GUI single files:** drop files on the window or use File > Open file...: a packed item_proto / mob_proto (any
+  name) opens as a table with a profile that reads its record size, and Save writes its txt and names files next to
+  it; item_proto.txt / mob_proto.txt open one tab; a names file dropped on an open tab updates its names (into the
+  matching country of a country workspace). The exe also takes a file as its argument.
+- **GUI:** View > Edit panel (Ctrl+E, or its X) hides the row editor; a double-click on a row opens it again.
+- **Item LEVEL:** in conditions (GUI Where line and Level filter, `update ... WHERE`, Mass update) `LEVEL` on items
+  is the LIMIT_VALUE of the first limit pair whose LIMIT_TYPE is LEVEL.
+
+## 1.4.0
+
+- **Countries:** one shared `item_proto.txt` / `mob_proto.txt` and names per country in `<country>/item_names.txt` /
+  `mob_names.txt`, like PackProtos.py. `pack all --countries [LIST]` writes one binary per country (missing names
+  come from the root names file, then the Korean name, with a count); `unpack all --countries` turns a client's
+  country folders into that layout and lists how the countries differ (`--base`, `--names-base`); `check all
+  --countries` reports missing, untranslated and orphan names; `--country CC` makes `check`, `update`, `convert`,
+  `pack` and `unpack` work on one country. `"countries"` in `eterproto.json` makes it the default (`--no-countries`
+  for one run). Each country's names use its code page; `br` is a known country code (1252). Country-mode writes
+  are all or nothing and keep `.bak` copies of what they replace.
+- **GUI countries:** a Country picker (remembered per folder), greyed fallback names with a "missing names" filter,
+  "Use fallback", View > All countries, Save for every changed names file, Tools > Pack all countries and File >
+  Unpack client locales...
+- **Fixes:** a names line with a vnum and no name (`3974<TAB>`) is an empty name on purpose; it no longer falls back to
+  the Korean name. Clearing a name in `update` or the GUI writes such a line.
+
+## 1.3.0
+
+- **Convert txt between profiles:** `eterproto-cli migrate <proto|all> --to-profile NAME` rewrites the txt files for
+  another profile (columns by field; types, subtypes and flags by name; a 64-bit AI_FLAG splits into AiFlags0/1 and
+  back). A name the target lacks stops it unless `--lenient` (which keeps the number, or drops it when the target
+  uses that number for another name); each replaced file keeps a `.bak` copy; `--dry-run`,
+  `--out` and `--json` work as usual. The GUI offers the conversion when the picked profile's columns differ.
+- `pack`, `unpack`, `convert`, `migrate` and `gen` create the `--out` folder when it does not exist.
+
+## 1.2.0
+
+- **Profiles.** Several proto structures side by side, each a schema file: the standard one (default; item 156 /
+  mob 255), the V26 one (item 207 / mob 292, Snappy), the v24 one (item 199 / mob 288), and variants of the last two
+  with the classic txt column names (today `r156`, `r207` and `r199`). They are built into both exes. A profile reads every layout of
+  its family by record size. A custom profile `extends` a built-in and states only the differences.
+  `eterproto-cli profiles` lists them; `--schema` takes a name or a path.
+- **Workspaces.** `eterproto.json` files are layered: `%USERPROFILE%`, the exe folder, the current folder, the `--in`
+  folder and `--config`, key by key (`null` clears). `lint` and `--json` show the files read and the profile chain.
+  With no `"schema"` anywhere the built-in standard profile is used (a note on stderr).
+- **Write layout and compression:** `--write-struct PROTO=STRUCT`, `--compress lzo|snappy`, or `"write"` per profile in
+  `eterproto.json`. Writing a layout that can't hold a column's values warns with the number of rows affected.
+- **Snappy (MCSP)** proto blocks are read and written; the compression is detected when reading.
+- **Code page by country:** `"codepage": "de"`, `"ro"`, ... (`ro` writes ș ț as the 1250 letters ş ţ). The GUI's
+  picker names the countries.
+- **GUI:** a Profile picker that switches only when the txt headers fit (it writes `"schema"` into the folder's
+  `eterproto.json`, asks about unsaved edits first and keeps the other keys); Recent shows each folder's profile; no
+  more "choose the schema JSON" dialog.
+- **Fixes:** the standard profile's r262/r263/r275/r276 read layouts put the claw resist into RESIST_FIRE (fire and the
+  following resists were shifted, as in Mysql2Proto); resists are now read by name. Flag values above bit 31 print and
+  parse as unsigned numbers (bit 63 no longer turns negative). Apply type 255 (APPLY_ENCHANT_PER_EARTH) is no longer
+  shown as NONE in tables with more than 255 names.
+- **Behaviour changes:** eterproto.json in the exe folder and the user folder now also apply when the working folder has
+  one; the `--in` folder's file applies too. `--config FILE` is now the top layer over those files instead of the only
+  one (a `--config` without `sql` inherits it; `null` clears an inherited key). A relative `defaults_file` of a
+  local SQL client is relative to its eterproto.json. `lint --json` reports `profile` instead of `schema`.
+
+## 1.1.0
+
+- **AI agent skill.** `eterproto.skill.md` tells coding agents how to use `eterproto-cli` safely: check first,
+  `update --dry-run`, exit codes, and why the txt files must not be re-saved by a text editor.
+  - `eterproto-cli install-skill` installs it as `skills/eterproto/SKILL.md` in `%USERPROFILE%\.agents` (Codex,
+    Gemini CLI, Copilot, Cursor, Windsurf, OpenCode, Amp, Goose, Zed, Augment) and in `.claude`, `.cline`, `.kiro`,
+    `.junie` when those folders exist. `install-skill local` writes to the current folder instead.
+  - `eterproto-cli uninstall-skill [local]` removes it again; it only deletes copies it wrote.
+  - `eterproto-cli` and `eterproto-cli --help` now say where `eterproto.skill.md` is.
+- **`--json`** for `check`, `pack`, `unpack`, `convert`, `diff`, `update`, `lint` and `version`: one JSON object per
+  run with issues, written files, differences, every changed cell and errors. Text output is unchanged.
+- **Installer:** new option to install the AI agent skill, ticked when an AI agent folder is found and no earlier
+  install recorded a choice. Upgrades keep the choice; uninstalling removes the skill.
+- The package and installer ship `eterproto.skill.md` and this changelog.
+
+## 1.0.0
+
+First release.
+
+- `eterproto-cli`: item_proto / mob_proto between txt, client binary and SQL (`pack`, `unpack`, `convert`), `check`,
+  `diff`, `sql create|alter`, `lint`, `import dumpproto`, `gen` for the db server headers, and `update` (SQL-like
+  bulk edits of the txt with a preview and a backup). Everything is driven by an editable JSON schema.
+- `eterproto-gui`: browse and edit the txt files with sorting, filters, an edit panel, mass update with preview,
+  undo/redo, and saves that rewrite only edited cells.
+- Windows installer (per user by default, optional PATH entry) and a zip package with bat wrappers.

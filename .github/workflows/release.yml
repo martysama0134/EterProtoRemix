@@ -1,0 +1,94 @@
+# Builds and tests the x64 and x86 exes, then a portable zip and a setup for each. A v* tag also creates a draft
+# release with the four files; a manual run only uploads them as workflow artifacts.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The commit vcpkg.json's builtin-baseline names, so CI resolves the same port versions.
+  VCPKG_COMMIT: f9b54c1c539dda8d61c3001bb30eb9f0c5032086
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+    runs-on: windows-latest
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}\..\vcpkg
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\..\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION).Trim()
+          if ("v$version" -ne '${{ github.ref_name }}') { throw "tag ${{ github.ref_name }} but VERSION is $version" }
+
+      - name: Get vcpkg
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/microsoft/vcpkg $env:VCPKG_ROOT
+          git -C $env:VCPKG_ROOT checkout --quiet $env:VCPKG_COMMIT
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-${{ matrix.arch }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ matrix.arch }}-${{ env.VCPKG_COMMIT }}-
+
+      - name: Build and test
+        run: python tools/build.py --arch ${{ matrix.arch }} --config Release --test
+
+      - name: Get Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Portable zip and setup
+        run: python installer/make_installer.py --arch ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eterproto-remix-${{ matrix.arch }}
+          path: |
+            dist/eterproto-remix-*-${{ matrix.arch }}-portable.zip
+            dist/eterproto-remix-*-${{ matrix.arch }}-setup.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          # The CHANGELOG.md section of this version, without its heading.
+          awk -v v="## $version" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "no '## $version' section in CHANGELOG.md"; exit 1; fi
+          gh release create "$TAG" dist/*.zip dist/*.exe --draft --title "EterProto ReMIX $version" --notes-file notes.md

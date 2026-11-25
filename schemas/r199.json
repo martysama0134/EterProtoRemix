@@ -1,0 +1,11 @@
+{
+  "$schema": "./eterproto.schema.json",
+  "eterproto": 1,
+  "extends": "r207",
+  "label": "2024",
+  "description": "item r199 / mob r288, Snappy; reads item r207, mob r255-r292. Classic txt columns plus the new fields; AI_FLAG is one 64-bit column.",
+  "protos": {
+    "item": {"binary": {"struct": "r199", "read_also": ["r207"]}},
+    "mob": {"binary": {"struct": "r288", "read_also": ["r255", "r256", "r262", "r266", "r276", "r284", "r292"]}}
+  }
+}

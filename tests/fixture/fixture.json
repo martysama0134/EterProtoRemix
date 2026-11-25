@@ -1,0 +1,72 @@
+{
+  "$schema": "../../schemas/eterproto.schema.json",
+  "eterproto": 1,
+  "tokens": {
+    "item_type": ["ITEM_NONE", "ITEM_WEAPON", "ITEM_DS"],
+    "item_subtype": { "parent": "item_type", "ITEM_WEAPON": ["WEAPON_SWORD", "WEAPON_DAGGER"] },
+    "anti_flag": { "flags": ["ANTI_FEMALE", "ANTI_MALE", "ANTI_MUSA"] },
+    "limit_type": ["LIMIT_NONE", "LEVEL"],
+    "mob_rank": ["PAWN", "S_PAWN", "KNIGHT"],
+    "mob_size": ["SMALL", "MEDIUM", "BIG"],
+    "ai_flag": { "flags": ["AGGR", "NOMOVE", "COWARD"] }
+  },
+  "structs": {
+    "TypeValue": { "fields": [["type", "u8", "bType"], ["value", "i32", "lValue"]] },
+    "ItemClient": { "size": 82, "fields": [
+      ["vnum", "u32"], ["vnum_range", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"],
+      ["type", "u8"], ["subtype", "u8"], ["size", "u8"], ["anti_flags", "u32"], ["gold", "u32"],
+      ["limits", "TypeValue[1]"], ["values", "i32[2]"]] },
+    "ItemClientOld": { "size": 78, "fields": [
+      ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"],
+      ["type", "u8"], ["subtype", "u8"], ["size", "u8"], ["anti_flags", "u32"], ["gold", "u32"],
+      ["limits", "TypeValue[1]"], ["values", "i32[2]"]] },
+    "ItemServer": { "fields": [
+      ["vnum", "u32", "dwVnum"], ["vnum_range", "u32", "dwVnumRange"], ["name", "char[25]", "szName"], ["locale_name", "char[25]", "szLocaleName"],
+      ["type", "u8", "bType"], ["subtype", "u8", "bSubType"], ["size", "u8", "bSize"], ["anti_flags", "u32", "dwAntiFlags"], ["gold", "u32", "dwGold"],
+      ["limits", "TypeValue[1]", "aLimits"], ["values", "i32[2]", "alValues"], ["addon_type", "i16", "sAddonType"], ["limit_index", "i8", "cLimitIndex"]] },
+    "MobClient": { "size": 64, "fields": [
+      ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["rank", "u8"], ["size", "u8"], ["ai_flags", "u32"], ["dam_multiply", "f32"]] }
+  },
+  "protos": {
+    "item": {
+      "binary": { "container": "MIPX", "struct": "ItemClient", "key": [173217, 72619434, 408587239, 27973291], "sort": true, "read_also": ["ItemClientOld"] },
+      "server": "ItemServer",
+      "style": { "none": "NONE", "join": " | " },
+      "columns": [
+        { "txt": "ITEM_VNUM~RANGE", "kind": "vnum_range", "field": "vnum", "range": "vnum_range", "sql_range": "vnum_range" },
+        { "txt": "ITEM_NAME(K)", "kind": "text", "field": "name" },
+        { "txt": null, "kind": "locale_name" },
+        { "txt": "ITEM_TYPE", "kind": "enum", "tokens": "item_type", "field": "type", "required": true },
+        { "txt": "SUB_TYPE", "kind": "subtype", "tokens": "item_subtype", "field": "subtype", "required": true },
+        { "txt": "SIZE" },
+        { "txt": "ANTI_FLAG", "kind": "flags", "tokens": "anti_flag", "field": "anti_flags", "sql": "antiflag" },
+        { "txt": "GOLD" },
+        { "txt": "LIMIT_TYPE0", "kind": "enum", "tokens": "limit_type", "field": "limits[0].type", "sql": "limittype0", "required": true },
+        { "txt": "LIMIT_VALUE0", "field": "limits[0].value", "sql": "limitvalue0" },
+        { "txt": "VALUE0", "field": "values[0]", "sql": "value0" },
+        { "txt": "VALUE1", "field": "values[1]", "sql": "value1" },
+        { "txt": "ATTU_ADDON", "field": "addon_type" },
+        { "txt": null, "field": "limit_index", "sql": null }
+      ],
+      "rules": [
+        { "rule": "clamp", "column": "size", "min": 1, "max": 3, "when": ["server"] },
+        { "rule": "index_of", "target": "limit_index", "columns": ["limits[0].type"], "token": "LEVEL", "default": -1, "when": ["server"] },
+        { "rule": "vnum_list", "column": "addon_type", "vnums": [300], "span": 9, "value": -1, "otherwise": 0, "when": ["bin"] },
+        { "rule": "default_vnum_range", "column": "type", "equals": "ITEM_DS", "range": 99 }
+      ]
+    },
+    "mob": {
+      "binary": { "container": "MMPT", "struct": "MobClient", "key": [4813894, 18955, 552631, 6822045] },
+      "style": { "none": "", "join": "," },
+      "columns": [
+        { "txt": "VNUM" },
+        { "txt": "NAME", "kind": "text" },
+        { "txt": null, "kind": "locale_name" },
+        { "txt": "RANK", "kind": "enum", "tokens": "mob_rank" },
+        { "txt": "SIZE", "kind": "enum", "tokens": "mob_size", "base": 1, "sql_set": true },
+        { "txt": "AI_FLAG", "kind": "flags", "tokens": "ai_flag", "field": "ai_flags", "sql": "ai_flag", "sql_set": true },
+        { "txt": "DAM_MULTIPLY", "kind": "real" }
+      ]
+    }
+  }
+}

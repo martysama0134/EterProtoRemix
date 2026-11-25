@@ -1,0 +1,781 @@
+{
+  "$schema": "./eterproto.schema.json",
+  "eterproto": 1,
+  "label": "2026",
+  "description": "item r207 / mob r292, Snappy; reads item r199, mob r255-r288. Classic txt columns plus the new fields; AI_FLAG is one 64-bit column.",
+  "_notes": [
+    "Tokens follow the item_proto dumper's ItemCSVReader.cpp (the txt and binaries users have), not the client enums.",
+    "Conflicts with Client/GameLib/ItemData.h: item type 38/39 are ITEM_PASSIVE/ITEM_MERCENARY here, ITEM_TYPE_SOUL/ITEM_TYPE_PASSIVE in the client.",
+    "limit_type DURATION exists only in the dumper; the client enum ends at NEWWORLD_LEVEL.",
+    "ai_flag: NOATTCHUNJO = 4, NOATTJINNO = 5 as in the dumper (the client enum swaps them).",
+    "ELEMENT_BUFF_ICE has a trailing space in the dumper; EterProto trims tokens, so both spellings read, and writes it without.",
+    "AI_FLAG is one 64-bit column: ELEMENT_BUFF_DARK (bit 32) and UNK_AI_FLAG33 (bit 33) are the second AI word of r288 and later."
+  ],
+  "tokens": {
+    "item_type": [
+      "ITEM_NONE", "ITEM_WEAPON", "ITEM_ARMOR", "ITEM_USE", "ITEM_AUTOUSE", "ITEM_MATERIAL", "ITEM_SPECIAL", "ITEM_TOOL",
+      "ITEM_LOTTERY", "ITEM_ELK", "ITEM_METIN", "ITEM_CONTAINER", "ITEM_FISH", "ITEM_ROD", "ITEM_RESOURCE", "ITEM_CAMPFIRE",
+      "ITEM_UNIQUE", "ITEM_SKILLBOOK", "ITEM_QUEST", "ITEM_POLYMORPH", "ITEM_TREASURE_BOX", "ITEM_TREASURE_KEY",
+      "ITEM_SKILLFORGET", "ITEM_GIFTBOX", "ITEM_PICK", "ITEM_HAIR", "ITEM_TOTEM", "ITEM_BLEND", "ITEM_COSTUME", "ITEM_DS",
+      "ITEM_SPECIAL_DS", "ITEM_EXTRACT", "ITEM_SECONDARY_COIN", "ITEM_RING", "ITEM_BELT", "ITEM_PET", "ITEM_MEDIUM", "ITEM_GACHA",
+      "ITEM_PASSIVE", "ITEM_MERCENARY", "ITEM_ALCHEMY"
+    ],
+    "item_subtype": {
+      "parent": "item_type",
+      "1": [
+        "WEAPON_SWORD", "WEAPON_DAGGER", "WEAPON_BOW", "WEAPON_TWO_HANDED", "WEAPON_BELL", "WEAPON_FAN", "WEAPON_ARROW",
+        "WEAPON_MOUNT_SPEAR", "WEAPON_CLAW", "WEAPON_QUIVER", "WEAPON_BOUQUET", "WEAPON_NUM_TYPES"
+      ],
+      "2": [
+        "ARMOR_BODY", "ARMOR_HEAD", "ARMOR_SHIELD", "ARMOR_WRIST", "ARMOR_FOOTS", "ARMOR_NECK", "ARMOR_EAR", "ARMOR_PENDANT",
+        "ARMOR_GLOVE", "ARMOR_NUM_TYPES"
+      ],
+      "3": [
+        "USE_POTION", "USE_TALISMAN", "USE_TUNING", "USE_MOVE", "USE_TREASURE_BOX", "USE_MONEYBAG", "USE_BAIT", "USE_ABILITY_UP",
+        "USE_AFFECT", "USE_CREATE_STONE", "USE_SPECIAL", "USE_POTION_NODELAY", "USE_CLEAR", "USE_INVISIBILITY", "USE_DETACHMENT",
+        "USE_BUCKET", "USE_POTION_CONTINUE", "USE_CLEAN_SOCKET", "USE_CHANGE_ATTRIBUTE", "USE_ADD_ATTRIBUTE",
+        "USE_ADD_ACCESSORY_SOCKET", "USE_PUT_INTO_ACCESSORY_SOCKET", "USE_ADD_ATTRIBUTE2", "USE_RECIPE", "USE_CHANGE_ATTRIBUTE2",
+        "USE_BIND", "USE_UNBIND", "USE_TIME_CHARGE_PER", "USE_TIME_CHARGE_FIX", "USE_PUT_INTO_BELT_SOCKET",
+        "USE_PUT_INTO_RING_SOCKET", "USE_CHANGE_COSTUME_ATTR", "USE_RESET_COSTUME_ATTR", "USE_UNK_33", "USE_SELECT_ATTRIBUTE",
+        "USE_FLOWER", "USE_EMOTION_PACK", "USE_ELEMENT_UPGRADE", "USE_ELEMENT_DOWNGRADE", "USE_ELEMENT_CHANGE", "USE_CALL",
+        "USE_POTION_TOWER", "USE_POTION_NODELAY_TOWER", "USE_REMOVE_AFFECT", "USE_EMOTION_TOWER", "USE_SECRET_DUNGEON_SCROLL"
+      ],
+      "4": ["AUTOUSE_POTION", "AUTOUSE_ABILITY_UP", "AUTOUSE_BOMB", "AUTOUSE_GOLD", "AUTOUSE_MONEYBAG", "AUTOUSE_TREASURE_BOX"],
+      "5": [
+        "MATERIAL_LEATHER", "MATERIAL_BLOOD", "MATERIAL_ROOT", "MATERIAL_NEEDLE", "MATERIAL_JEWEL", "MATERIAL_DS_REFINE_NORMAL",
+        "MATERIAL_DS_REFINE_BLESSED", "MATERIAL_DS_REFINE_HOLLY", "MATERIAL_DS_CHANGE_ATTR", "MATERIAL_PASSIVE_WEAPON",
+        "MATERIAL_PASSIVE_ARMOR", "MATERIAL_PASSIVE_ACCE", "MATERIAL_PASSIVE_ELEMENT", "UNK5_13", "UNK5_14", "UNK5_15", "UNK5_16",
+        "UNK5_17", "UNK5_18", "UNK5_19", "UNK5_20", "UNK5_21", "UNK5_22", "UNK5_23", "UNK5_24", "UNK5_25", "UNK5_26", "UNK5_27",
+        "UNK5_28", "UNK5_29", "UNK5_30", "UNK5_31", "UNK5_32", "UNK5_33", "UNK5_34", "UNK5_35", "UNK5_36", "UNK5_37", "UNK5_38",
+        "UNK5_39"
+      ],
+      "6": ["SPECIAL_MAP", "SPECIAL_KEY", "SPECIAL_DOC", "SPECIAL_SPIRIT"],
+      "7": ["TOOL_FISHING_ROD"],
+      "8": ["LOTTERY_TICKET", "LOTTERY_INSTANT"],
+      "10": ["METIN_NORMAL", "METIN_SUNGMA"],
+      "12": ["FISH_ALIVE", "FISH_DEAD"],
+      "14": [
+        "RESOURCE_FISHBONE", "RESOURCE_WATERSTONEPIECE", "RESOURCE_WATERSTONE", "RESOURCE_BLOOD_PEARL", "RESOURCE_BLUE_PEARL",
+        "RESOURCE_WHITE_PEARL", "RESOURCE_BUCKET", "RESOURCE_CRYSTAL", "RESOURCE_GEM", "RESOURCE_STONE", "RESOURCE_METIN",
+        "RESOURCE_ORE", "RESOURCE_AURA"
+      ],
+      "16": [
+        "UNIQUE_NONE", "UNIQUE_BOOK", "UNIQUE_SPECIAL_RIDE", "UNIQUE_SPECIAL_MOUNT_RIDE", "UNIQUE_4", "UNIQUE_5", "UNIQUE_6",
+        "UNIQUE_7", "UNIQUE_8", "UNIQUE_9", "UNIQUE_10"
+      ],
+      "18": [
+        "QUEST_NONE", "QUEST_PET_PAY", "QUEST_WARP", "QUEST_GEM_BAG", "UNK18_4", "UNK18_5", "UNK18_6", "UNK18_7", "UNK18_8",
+        "UNK18_9", "UNK18_10"
+      ],
+      "23": ["UNK23_1", "UNK23_2"],
+      "28": [
+        "COSTUME_BODY", "COSTUME_HAIR", "COSTUME_MOUNT", "COSTUME_ACCE", "COSTUME_WEAPON", "COSTUME_AURA",
+        "COSTUME_MOUNT_STANDING"
+      ],
+      "29": ["DS_SLOT1", "DS_SLOT2", "DS_SLOT3", "DS_SLOT4", "DS_SLOT5", "DS_SLOT6", "DS_SLOT7", "DS_SLOT_NUM_TYPES"],
+      "30": ["DS_SLOT1", "DS_SLOT2", "DS_SLOT3", "DS_SLOT4", "DS_SLOT5", "DS_SLOT6", "DS_SLOT7", "DS_SLOT_NUM_TYPES"],
+      "31": ["EXTRACT_DRAGON_SOUL", "EXTRACT_DRAGON_HEART"],
+      "35": [
+        "PET_EGG", "PET_UPBRINGING", "PET_BAG", "PET_FEEDSTUFF", "PET_SKILL", "PET_SKILL_DEL_BOOK", "PET_NAME_CHANGE",
+        "PET_EXPFOOD", "PET_SKILL_ALL_DEL_BOOK", "PET_EXPFOOD_PER", "PET_ITEM_TYPE", "PET_ATTR_CHANGE", "PET_PAY",
+        "PET_PRIMIUM_FEEDSTUFF"
+      ],
+      "36": ["MEDIUM_MOVE_COSTUME_ATTR", "MEDIUM_MOVE_ACCE_ATTR"],
+      "37": ["USE_GACHA", "GEM_LUCKY_BOX_GACHA", "SPECIAL_LUCKY_BOX_GACHA"],
+      "38": ["PASSIVE_JOB"],
+      "39": ["MERCENARY_0", "MERCENARY_1", "MERCENARY_2", "MERCENARY_3", "MERCENARY_4", "MERCENARY_5", "MERCENARY_6"],
+      "40": [
+        "ALCHEMY_0", "ALCHEMY_1", "ALCHEMY_2", "ALCHEMY_3", "ALCHEMY_4", "ALCHEMY_5", "ALCHEMY_6", "ALCHEMY_7", "ALCHEMY_8",
+        "ALCHEMY_9", "ALCHEMY_10", "ALCHEMY_11", "ALCHEMY_12"
+      ]
+    },
+    "anti_flag": {
+      "flags": [
+        "ANTI_FEMALE", "ANTI_MALE", "ANTI_MUSA", "ANTI_ASSASSIN", "ANTI_SURA", "ANTI_MUDANG", "ANTI_GET", "ANTI_DROP",
+        "ANTI_SELL", "ANTI_EMPIRE_A", "ANTI_EMPIRE_B", "ANTI_EMPIRE_C", "ANTI_SAVE", "ANTI_GIVE", "ANTI_PKDROP", "ANTI_STACK",
+        "ANTI_MYSHOP", "ANTI_SAFEBOX", "ANTI_WOLFMAN", "ANTI_RT_REMOVE", "ANTI_QUICKSLOT", "ANTI_CHANGELOOK", "ANTI_REINFORCE",
+        "ANTI_ENCHANT", "ANTI_ENERGY", "ANTI_PETFEED", "ANTI_APPLY", "ANTI_ACCE", "ANTI_MAIL"
+      ]
+    },
+    "item_flag": {
+      "flags": [
+        "ITEM_TUNABLE", "ITEM_SAVE", "ITEM_STACKABLE", "COUNT_PER_1GOLD", "ITEM_SLOW_QUERY", "ITEM_RARE", "ITEM_MAKECOUNT",
+        "ITEM_IRREMOVABLE", "CONFIRM_WHEN_USE", "QUEST_USE", "QUEST_USE_MULTIPLE", "QUEST_GIVE", "LOG", "ITEM_APPLICABLE"
+      ]
+    },
+    "wear_flag": {
+      "flags": [
+        "WEAR_BODY", "WEAR_HEAD", "WEAR_FOOTS", "WEAR_WRIST", "WEAR_WEAPON", "WEAR_NECK", "WEAR_EAR", "WEAR_SHIELD",
+        "WEAR_UNIQUE", "WEAR_ARROW", "WEAR_HAIR", "WEAR_ABILITY", "WEAR_PENDANT", "WEAR_GLOVE"
+      ]
+    },
+    "item_immune": {"flags": ["PARA", "CURSE", "STUN", "SLEEP", "SLOW", "POISON", "TERROR", "REFLECT"]},
+    "limit_type": [
+      "LIMIT_NONE", "LEVEL", "STR", "DEX", "INT", "CON", "REAL_TIME", "REAL_TIME_FIRST_USE", "TIMER_BASED_ON_WEAR",
+      "NEWWORLD_LEVEL", "DURATION"
+    ],
+    "apply_type": [
+      "APPLY_NONE", "APPLY_MAX_HP", "APPLY_MAX_SP", "APPLY_CON", "APPLY_INT", "APPLY_STR", "APPLY_DEX", "APPLY_ATT_SPEED",
+      "APPLY_MOV_SPEED", "APPLY_CAST_SPEED", "APPLY_HP_REGEN", "APPLY_SP_REGEN", "APPLY_POISON_PCT", "APPLY_STUN_PCT",
+      "APPLY_SLOW_PCT", "APPLY_CRITICAL_PCT", "APPLY_PENETRATE_PCT", "APPLY_ATTBONUS_HUMAN", "APPLY_ATTBONUS_ANIMAL",
+      "APPLY_ATTBONUS_ORC", "APPLY_ATTBONUS_MILGYO", "APPLY_ATTBONUS_UNDEAD", "APPLY_ATTBONUS_DEVIL", "APPLY_STEAL_HP",
+      "APPLY_STEAL_SP", "APPLY_MANA_BURN_PCT", "APPLY_DAMAGE_SP_RECOVER", "APPLY_BLOCK", "APPLY_DODGE", "APPLY_RESIST_SWORD",
+      "APPLY_RESIST_TWOHAND", "APPLY_RESIST_DAGGER", "APPLY_RESIST_BELL", "APPLY_RESIST_FAN", "APPLY_RESIST_BOW",
+      "APPLY_RESIST_FIRE", "APPLY_RESIST_ELEC", "APPLY_RESIST_MAGIC", "APPLY_RESIST_WIND", "APPLY_REFLECT_MELEE",
+      "APPLY_REFLECT_CURSE", "APPLY_POISON_REDUCE", "APPLY_KILL_SP_RECOVER", "APPLY_EXP_DOUBLE_BONUS", "APPLY_GOLD_DOUBLE_BONUS",
+      "APPLY_ITEM_DROP_BONUS", "APPLY_POTION_BONUS", "APPLY_KILL_HP_RECOVER", "APPLY_IMMUNE_STUN", "APPLY_IMMUNE_SLOW",
+      "APPLY_IMMUNE_FALL", "APPLY_SKILL", "APPLY_BOW_DISTANCE", "APPLY_ATT_GRADE_BONUS", "APPLY_DEF_GRADE_BONUS",
+      "APPLY_MAGIC_ATT_GRADE", "APPLY_MAGIC_DEF_GRADE", "APPLY_CURSE_PCT", "APPLY_MAX_STAMINA", "APPLY_ATTBONUS_WARRIOR",
+      "APPLY_ATTBONUS_ASSASSIN", "APPLY_ATTBONUS_SURA", "APPLY_ATTBONUS_SHAMAN", "APPLY_ATTBONUS_MONSTER", "APPLY_MALL_ATTBONUS",
+      "APPLY_MALL_DEFBONUS", "APPLY_MALL_EXPBONUS", "APPLY_MALL_ITEMBONUS", "APPLY_MALL_GOLDBONUS", "APPLY_MAX_HP_PCT",
+      "APPLY_MAX_SP_PCT", "APPLY_SKILL_DAMAGE_BONUS", "APPLY_NORMAL_HIT_DAMAGE_BONUS", "APPLY_SKILL_DEFEND_BONUS",
+      "APPLY_NORMAL_HIT_DEFEND_BONUS", "APPLY_EXTRACT_HP_PCT", "APPLY_PC_BANG_EXP_BONUS", "APPLY_PC_BANG_DROP_BONUS",
+      "APPLY_RESIST_WARRIOR", "APPLY_RESIST_ASSASSIN", "APPLY_RESIST_SURA", "APPLY_RESIST_SHAMAN", "APPLY_ENERGY",
+      "APPLY_DEF_GRADE", "APPLY_COSTUME_ATTR_BONUS", "APPLY_MAGIC_ATTBONUS_PER", "APPLY_MELEE_MAGIC_ATTBONUS_PER",
+      "APPLY_RESIST_ICE", "APPLY_RESIST_EARTH", "APPLY_RESIST_DARK", "APPLY_ANTI_CRITICAL_PCT", "APPLY_ANTI_PENETRATE_PCT",
+      "APPLY_BLEEDING_PCT", "APPLY_BLEEDING_REDUCE", "APPLY_ATTBONUS_WOLFMAN", "APPLY_RESIST_WOLFMAN", "APPLY_RESIST_CLAW",
+      "APPLY_ACCEDRAIN_RATE", "APPLY_RESIST_MAGIC_REDUCTION", "APPLY_ENCHANT_ELECT", "APPLY_ENCHANT_FIRE", "APPLY_ENCHANT_ICE",
+      "APPLY_ENCHANT_WIND", "APPLY_ENCHANT_EARTH", "APPLY_ENCHANT_DARK", "APPLY_ATTBONUS_CZ", "APPLY_ATTBONUS_INSECT",
+      "APPLY_ATTBONUS_DESERT", "APPLY_ATTBONUS_SWORD", "APPLY_ATTBONUS_TWOHAND", "APPLY_ATTBONUS_DAGGER", "APPLY_ATTBONUS_BELL",
+      "APPLY_ATTBONUS_FAN", "APPLY_ATTBONUS_BOW", "APPLY_ATTBONUS_CLAW", "APPLY_RESIST_HUMAN", "APPLY_RESIST_MOUNT_FALL",
+      "APPLY_RESIST_FIST", "APPLY_MOUNT", "APPLY_SKILL_DAMAGE_SAMYEON", "APPLY_SKILL_DAMAGE_TANHWAN",
+      "APPLY_SKILL_DAMAGE_PALBANG", "APPLY_SKILL_DAMAGE_GIGONGCHAM", "APPLY_SKILL_DAMAGE_GYOKSAN", "APPLY_SKILL_DAMAGE_GEOMPUNG",
+      "APPLY_SKILL_DAMAGE_AMSEOP", "APPLY_SKILL_DAMAGE_GUNGSIN", "APPLY_SKILL_DAMAGE_CHARYUN", "APPLY_SKILL_DAMAGE_SANGONG",
+      "APPLY_SKILL_DAMAGE_YEONSA", "APPLY_SKILL_DAMAGE_KWANKYEOK", "APPLY_SKILL_DAMAGE_GIGUNG", "APPLY_SKILL_DAMAGE_HWAJO",
+      "APPLY_SKILL_DAMAGE_SWAERYUNG", "APPLY_SKILL_DAMAGE_YONGKWON", "APPLY_SKILL_DAMAGE_PABEOB", "APPLY_SKILL_DAMAGE_MARYUNG",
+      "APPLY_SKILL_DAMAGE_HWAYEOMPOK", "APPLY_SKILL_DAMAGE_MAHWAN", "APPLY_SKILL_DAMAGE_BIPABU", "APPLY_SKILL_DAMAGE_YONGBI",
+      "APPLY_SKILL_DAMAGE_PAERYONG", "APPLY_SKILL_DAMAGE_NOEJEON", "APPLY_SKILL_DAMAGE_BYEURAK", "APPLY_SKILL_DAMAGE_CHAIN",
+      "APPLY_SKILL_DAMAGE_CHAYEOL", "APPLY_SKILL_DAMAGE_SALPOONG", "APPLY_SKILL_DAMAGE_GONGDAB", "APPLY_SKILL_DAMAGE_PASWAE",
+      "APPLY_NORMAL_HIT_DEFEND_BONUS_BOSS_OR_MORE", "APPLY_SKILL_DEFEND_BONUS_BOSS_OR_MORE",
+      "APPLY_NORMAL_HIT_DAMAGE_BONUS_BOSS_OR_MORE", "APPLY_SKILL_DAMAGE_BONUS_BOSS_OR_MORE", "APPLY_HIT_BUFF_ENCHANT_FIRE",
+      "APPLY_HIT_BUFF_ENCHANT_ICE", "APPLY_HIT_BUFF_ENCHANT_ELEC", "APPLY_HIT_BUFF_ENCHANT_WIND", "APPLY_HIT_BUFF_ENCHANT_DARK",
+      "APPLY_HIT_BUFF_ENCHANT_EARTH", "APPLY_HIT_BUFF_RESIST_FIRE", "APPLY_HIT_BUFF_RESIST_ICE", "APPLY_HIT_BUFF_RESIST_ELEC",
+      "APPLY_HIT_BUFF_RESIST_WIND", "APPLY_HIT_BUFF_RESIST_DARK", "APPLY_HIT_BUFF_RESIST_EARTH",
+      "APPLY_USE_SKILL_CHEONGRANG_MOV_SPEED", "APPLY_USE_SKILL_CHEONGRANG_CASTING_SPEED", "APPLY_USE_SKILL_CHAYEOL_CRITICAL_PCT",
+      "APPLY_USE_SKILL_SANGONG_ATT_GRADE_BONUS", "APPLY_USE_SKILL_GIGUNG_ATT_GRADE_BONUS", "APPLY_USE_SKILL_JEOKRANG_DEF_BONUS",
+      "APPLY_USE_SKILL_GWIGEOM_DEF_BONUS", "APPLY_USE_SKILL_TERROR_ATT_GRADE_BONUS", "APPLY_USE_SKILL_MUYEONG_ATT_GRADE_BONUS",
+      "APPLY_USE_SKILL_MANASHILED_CASTING_SPEED", "APPLY_USE_SKILL_HOSIN_DEF_BONUS", "APPLY_USE_SKILL_GICHEON_ATT_GRADE_BONUS",
+      "APPLY_USE_SKILL_JEONGEOP_ATT_GRADE_BONUS", "APPLY_USE_SKILL_JEUNGRYEOK_DEF_BONUS",
+      "APPLY_USE_SKILL_GIHYEOL_ATT_GRADE_BONUS", "APPLY_USE_SKILL_CHUNKEON_CASTING_SPEED",
+      "APPLY_USE_SKILL_NOEGEOM_ATT_GRADE_BONUS", "APPLY_SKILL_DURATION_INCREASE_EUNHYUNG",
+      "APPLY_SKILL_DURATION_INCREASE_GYEONGGONG", "APPLY_SKILL_DURATION_INCREASE_GEOMKYUNG",
+      "APPLY_SKILL_DURATION_INCREASE_JEOKRANG", "APPLY_USE_SKILL_PALBANG_HP_ABSORB", "APPLY_USE_SKILL_AMSEOP_HP_ABSORB",
+      "APPLY_USE_SKILL_YEONSA_HP_ABSORB", "APPLY_USE_SKILL_YONGBI_HP_ABSORB", "APPLY_USE_SKILL_CHAIN_HP_ABSORB",
+      "APPLY_USE_SKILL_PASWAE_SP_ABSORB", "APPLY_USE_SKILL_GIGONGCHAM_STUN", "APPLY_USE_SKILL_CHARYUN_STUN",
+      "APPLY_USE_SKILL_PABEOB_STUN", "APPLY_USE_SKILL_MAHWAN_STUN", "APPLY_USE_SKILL_GONGDAB_STUN",
+      "APPLY_USE_SKILL_SAMYEON_STUN", "APPLY_USE_SKILL_GYOKSAN_KNOCKBACK", "APPLY_USE_SKILL_SEOMJEON_KNOCKBACK",
+      "APPLY_USE_SKILL_SWAERYUNG_KNOCKBACK", "APPLY_USE_SKILL_HWAYEOMPOK_KNOCKBACK", "APPLY_USE_SKILL_GONGDAB_KNOCKBACK",
+      "APPLY_USE_SKILL_KWANKYEOK_KNOCKBACK", "APPLY_USE_SKILL_SAMYEON_NEXT_COOLTIME_DECREASE_10PER",
+      "APPLY_USE_SKILL_GEOMPUNG_NEXT_COOLTIME_DECREASE_10PER", "APPLY_USE_SKILL_GUNGSIN_NEXT_COOLTIME_DECREASE_10PER",
+      "APPLY_USE_SKILL_KWANKYEOK_NEXT_COOLTIME_DECREASE_10PER", "APPLY_USE_SKILL_YONGKWON_NEXT_COOLTIME_DECREASE_10PER",
+      "APPLY_USE_SKILL_MARYUNG_NEXT_COOLTIME_DECREASE_10PER", "APPLY_USE_SKILL_BIPABU_NEXT_COOLTIME_DECREASE_10PER",
+      "APPLY_USE_SKILL_NOEJEON_NEXT_COOLTIME_DECREASE_10PER", "APPLY_USE_SKILL_SALPOONG_NEXT_COOLTIME_DECREASE_10PER",
+      "APPLY_USE_SKILL_PASWAE_NEXT_COOLTIME_DECREASE_10PER", "APPLY_ATTBONUS_STONE", "APPLY_DAMAGE_HP_RECOVERY",
+      "APPLY_DAMAGE_SP_RECOVERY", "APPLY_ALIGNMENT_DAMAGE_BONUS", "APPLY_NORMAL_DAMAGE_GUARD",
+      "APPLY_MORE_THEN_HP90_DAMAGE_REDUCE", "APPLY_USE_SKILL_TUSOK_HP_ABSORB", "APPLY_USE_SKILL_PAERYONG_HP_ABSORB",
+      "APPLY_USE_SKILL_BYEURAK_HP_ABSORB", "APPLY_FIRST_ATTRIBUTE_BONUS", "APPLY_SECOND_ATTRIBUTE_BONUS",
+      "APPLY_THIRD_ATTRIBUTE_BONUS", "APPLY_FOURTH_ATTRIBUTE_BONUS", "APPLY_FIFTH_ATTRIBUTE_BONUS",
+      "APPLY_USE_SKILL_SAMYEON_NEXT_COOLTIME_DECREASE_20PER", "APPLY_USE_SKILL_GEOMPUNG_NEXT_COOLTIME_DECREASE_20PER",
+      "APPLY_USE_SKILL_GUNGSIN_NEXT_COOLTIME_DECREASE_20PER", "APPLY_USE_SKILL_KWANKYEOK_NEXT_COOLTIME_DECREASE_20PER",
+      "APPLY_USE_SKILL_YONGKWON_NEXT_COOLTIME_DECREASE_20PER", "APPLY_USE_SKILL_MARYUNG_NEXT_COOLTIME_DECREASE_20PER",
+      "APPLY_USE_SKILL_BIPABU_NEXT_COOLTIME_DECREASE_20PER", "APPLY_USE_SKILL_NOEJEON_NEXT_COOLTIME_DECREASE_20PER",
+      "APPLY_USE_SKILL_SALPOONG_NEXT_COOLTIME_DECREASE_20PER", "APPLY_USE_SKILL_PASWAE_NEXT_COOLTIME_DECREASE_20PER",
+      "APPLY_USE_SKILL_CHAYEOL_HP_ABSORB", "APPLY_SUNGMA_STR", "APPLY_SUNGMA_HP", "APPLY_SUNGMA_MOVE", "APPLY_SUNGMA_IMMUNE",
+      "APPLY_HIT_PCT", "APPLY_RANDOM", "APPLY_ATTBONUS_PER_HUMAN", "APPLY_ATTBONUS_PER_ANIMAL", "APPLY_ATTBONUS_PER_ORC",
+      "APPLY_ATTBONUS_PER_MILGYO", "APPLY_ATTBONUS_PER_UNDEAD", "APPLY_ATTBONUS_PER_DEVIL", "APPLY_ENCHANT_PER_ELECT",
+      "APPLY_ENCHANT_PER_FIRE", "APPLY_ENCHANT_PER_ICE", "APPLY_ENCHANT_PER_WIND", "APPLY_ENCHANT_PER_EARTH",
+      "APPLY_ENCHANT_PER_DARK", "APPLY_ATTBONUS_PER_CZ", "APPLY_ATTBONUS_PER_INSECT", "APPLY_ATTBONUS_PER_DESERT",
+      "APPLY_ATTBONUS_PER_STONE", "APPLY_ATTBONUS_PER_MONSTER", "APPLY_RESIST_PER_HUMAN", "APPLY_RESIST_PER_ICE",
+      "APPLY_RESIST_PER_DARK", "APPLY_RESIST_PER_EARTH", "APPLY_RESIST_PER_FIRE", "APPLY_RESIST_PER_ELEC",
+      "APPLY_RESIST_PER_MAGIC", "APPLY_RESIST_PER_WIND", "APPLY_HIT_BUFF_SUNGMA_STR", "APPLY_HIT_BUFF_SUNGMA_MOVE",
+      "APPLY_HIT_BUFF_SUNGMA_HP", "APPLY_HIT_BUFF_SUNGMA_IMMUNE", "APPLY_MOUNT_MELEE_MAGIC_ATTBONUS_PER",
+      "APPLY_DISMOUNT_MOVE_SPEED_BONUS_PER", "APPLY_HIT_AUTO_HP_RECOVERY", "APPLY_HIT_AUTO_SP_RECOVERY",
+      "APPLY_USE_SKILL_COOLTIME_DECREASE_ALL", "APPLY_HIT_STONE_ATTBONUS_STONE", "APPLY_HIT_STONE_DEF_GRADE_BONUS",
+      "APPLY_KILL_BOSS_ITEM_BONUS", "APPLY_MOB_HIT_MOB_AGGRESSIVE", "APPLY_NO_DEATH_AND_HP_RECOVERY30", "APPLY_AUTO_PICKUP",
+      "APPLY_MOUNT_NO_KNOCKBACK", "APPLY_SUNGMA_PER_STR", "APPLY_SUNGMA_PER_HP", "APPLY_SUNGMA_PER_MOVE",
+      "APPLY_SUNGMA_PER_IMMUNE", "APPLY_IMMUNE_POISON100", "APPLY_IMMUNE_BLEEDING100", "APPLY_MONSTER_DEFEND_BONUS",
+      "APPLY_UNK_293", "APPLY_UNK_294", "APPLY_UNK_295", "APPLY_UNK_296", "APPLY_UNK_297", "APPLY_UNK_298", "APPLY_UNK_299",
+      "APPLY_USE_SKILL_FINISH_NEXT_COOLTIME_DECREASE_PCT", "APPLY_USE_SKILL_ILGWANGPYO_NEXT_COOLTIME_DECREASE_PCT",
+      "APPLY_USE_SKILL_PUNGLOEPO_NEXT_COOLTIME_DECREASE_PCT", "APPLY_USE_SKILL_GEOMAGGWI_NEXT_COOLTIME_DECREASE_PCT",
+      "APPLY_USE_SKILL_MABEOBAGGWI_NEXT_COOLTIME_DECREASE_PCT", "APPLY_USE_SKILL_METEO_NEXT_COOLTIME_DECREASE_PCT",
+      "APPLY_USE_SKILL_CHEONUN_NEXT_COOLTIME_DECREASE_PCT", "APPLY_USE_SKILL_ILIPUNGU_NEXT_COOLTIME_DECREASE_PCT",
+      "APPLY_GLOVE_BASE_EFFECT_INCREASE", "APPLY_NO_FALLEN", "APPLY_HIT_AREA_ELEC_ATTACK"
+    ],
+    "mask_type": [
+      "MASK_ITEM_TYPE_NONE", "MASK_ITEM_TYPE_MOUNT_PET", "MASK_ITEM_TYPE_EQUIPMENT_WEAPON", "MASK_ITEM_TYPE_EQUIPMENT_ARMOR",
+      "MASK_ITEM_TYPE_EQUIPMENT_JEWELRY", "MASK_ITEM_TYPE_TUNING", "MASK_ITEM_TYPE_POTION", "MASK_ITEM_TYPE_FISHING_PICK",
+      "MASK_ITEM_TYPE_DRAGON_STONE", "MASK_ITEM_TYPE_COSTUMES", "MASK_ITEM_TYPE_SKILL", "MASK_ITEM_TYPE_UNIQUE",
+      "MASK_ITEM_TYPE_ETC", "MASK_ITEM_TYPE_MAX"
+    ],
+    "mask_subtype": {
+      "parent": "mask_type",
+      "1": [
+        "MASK_ITEM_SUBTYPE_MOUNT_PET_MOUNT", "MASK_ITEM_SUBTYPE_MOUNT_PET_CHARGED_PET", "MASK_ITEM_SUBTYPE_MOUNT_PET_FREE_PET",
+        "MASK_ITEM_SUBTYPE_MOUNT_PET_EGG"
+      ],
+      "2": [
+        "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_SWORD", "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_DAGGER", "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_BOW",
+        "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_TWO_HANDED", "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_BELL",
+        "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_CLAW", "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_FAN",
+        "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_MOUNT_SPEAR", "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_ARROW",
+        "MASK_ITEM_SUBTYPE_WEAPON_WEAPON_QUIVER"
+      ],
+      "3": [
+        "MASK_ITEM_SUBTYPE_ARMOR_ARMOR_BODY", "MASK_ITEM_SUBTYPE_ARMOR_ARMOR_HEAD", "MASK_ITEM_SUBTYPE_ARMOR_ARMOR_SHIELD",
+        "MASK_ITEM_SUBTYPE_ARMOR_ARMOR_GLOVE"
+      ],
+      "4": [
+        "MASK_ITEM_SUBTYPE_JEWELRY_ARMOR_WRIST", "MASK_ITEM_SUBTYPE_JEWELRY_ARMOR_FOOTS", "MASK_ITEM_SUBTYPE_JEWELRY_ARMOR_NECK",
+        "MASK_ITEM_SUBTYPE_JEWELRY_ARMOR_EAR", "MASK_ITEM_SUBTYPE_JEWELRY_ITEM_BELT", "MASK_ITEM_SUBTYPE_JEWELRY_ARMOR_PENDANT"
+      ],
+      "5": [
+        "MASK_ITEM_SUBTYPE_TUNING_RESOURCE", "MASK_ITEM_SUBTYPE_TUNING_STONE", "MASK_ITEM_SUBTYPE_TUNING_ETC",
+        "MASK_ITEM_SUBTYPE_TUNING_ALCHEMY"
+      ],
+      "6": ["MASK_ITEM_SUBTYPE_POTION_ABILITY", "MASK_ITEM_SUBTYPE_POTION_HAIRDYE", "MASK_ITEM_SUBTYPE_POTION_ETC"],
+      "7": [
+        "MASK_ITEM_SUBTYPE_FISHING_PICK_FISHING_POLE", "MASK_ITEM_SUBTYPE_FISHING_PICK_EQUIPMENT_PICK",
+        "MASK_ITEM_SUBTYPE_FISHING_PICK_FOOD", "MASK_ITEM_SUBTYPE_FISHING_PICK_STONE", "MASK_ITEM_SUBTYPE_FISHING_PICK_ETC"
+      ],
+      "8": [
+        "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_DIAMOND", "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_RUBY",
+        "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_JADE", "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_SAPPHIRE",
+        "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_GARNET", "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_ONYX",
+        "MASK_ITEM_SUBTYPE_DRAGON_STONE_DRAGON_DEMON", "MASK_ITEM_SUBTYPE_DRAGON_STONE_ETC"
+      ],
+      "9": [
+        "MASK_ITEM_SUBTYPE_COSTUMES_COSTUME_WEAPON", "MASK_ITEM_SUBTYPE_COSTUMES_COSTUME_BODY",
+        "MASK_ITEM_SUBTYPE_COSTUMES_COSTUME_HAIR", "MASK_ITEM_SUBTYPE_COSTUMES_SASH", "MASK_ITEM_SUBTYPE_COSTUMES_ETC",
+        "MASK_ITEM_SUBTYPE_COSTUMES_AURA"
+      ],
+      "10": [
+        "MASK_ITEM_SUBTYPE_SKILL_PAHAE", "MASK_ITEM_SUBTYPE_SKILL_SKILL_BOOK", "MASK_ITEM_SUBTYPE_SKILL_BOOK_OF_OBLIVION",
+        "MASK_ITEM_SUBTYPE_SKILL_ETC", "MASK_ITEM_SUBTYPE_SKILL_SKILL_BOOK_HORSE"
+      ],
+      "11": ["MASK_ITEM_SUBTYPE_UNIQUE_ABILITY", "MASK_ITEM_SUBTYPE_UNIQUE_ETC"],
+      "12": [
+        "MASK_ITEM_SUBTYPE_ETC_GIFTBOX", "MASK_ITEM_SUBTYPE_ETC_MATRIMORY", "MASK_ITEM_SUBTYPE_ETC_EVENT",
+        "MASK_ITEM_SUBTYPE_ETC_SEAL", "MASK_ITEM_SUBTYPE_ETC_PARTI", "MASK_ITEM_SUBTYPE_ETC_POLYMORPH",
+        "MASK_ITEM_SUBTYPE_ETC_RECIPE", "MASK_ITEM_SUBTYPE_ETC_ETC"
+      ]
+    },
+    "mob_rank": ["PAWN", "S_PAWN", "KNIGHT", "S_KNIGHT", "BOSS", "KING"],
+    "mob_type": ["MONSTER", "NPC", "STONE", "WARP", "DOOR", "BUILDING", "PC", "POLYMORPH_PC", "HORSE", "GOTO", "PET", "PET_PAY", "SHOP"],
+    "battle_type": ["MELEE", "RANGE", "MAGIC", "SPECIAL", "POWER", "TANKER", "SUPER_POWER", "SUPER_TANKER"],
+    "mob_size": ["SMALL", "MEDIUM", "BIG"],
+    "ai_flag": {
+      "flags": [
+        "AGGR", "NOMOVE", "COWARD", "NOATTSHINSU", "NOATTCHUNJO", "NOATTJINNO", "ATTMOB", "BERSERK", "STONESKIN", "GODSPEED",
+        "DEATHBLOW", "REVIVE", "HEALER", "COUNT", "NORECOVERY", "REFLECT", "FALL", "VIT", "RATTSPEED", "RCASTSPEED", "RHP_REGEN",
+        "TIMEVIT", "UNK_AI_FLAG22", "UNK_AI_FLAG23", "UNK_AI_FLAG24", "UNK_AI_FLAG25", "ELEMENT_BUFF_NONE", "ELEMENT_BUFF_FIRE",
+        "ELEMENT_BUFF_ICE", "ELEMENT_BUFF_ELECT", "ELEMENT_BUFF_WIND", "ELEMENT_BUFF_EARTH"
+      ]
+    },
+    "ai_flag_ext": {"flags": ["ELEMENT_BUFF_DARK", "UNK_AI_FLAG33"]},
+    "ai_flag64": {
+      "flags": [
+        "AGGR", "NOMOVE", "COWARD", "NOATTSHINSU", "NOATTCHUNJO", "NOATTJINNO", "ATTMOB", "BERSERK", "STONESKIN", "GODSPEED",
+        "DEATHBLOW", "REVIVE", "HEALER", "COUNT", "NORECOVERY", "REFLECT", "FALL", "VIT", "RATTSPEED", "RCASTSPEED", "RHP_REGEN",
+        "TIMEVIT", "UNK_AI_FLAG22", "UNK_AI_FLAG23", "UNK_AI_FLAG24", "UNK_AI_FLAG25", "ELEMENT_BUFF_NONE", "ELEMENT_BUFF_FIRE",
+        "ELEMENT_BUFF_ICE", "ELEMENT_BUFF_ELECT", "ELEMENT_BUFF_WIND", "ELEMENT_BUFF_EARTH", "ELEMENT_BUFF_DARK", "UNK_AI_FLAG33"
+      ]
+    },
+    "race_flag": {
+      "flags": [
+        "ANIMAL", "UNDEAD", "DEVIL", "HUMAN", "ORC", "MILGYO", "INSECT", "DESERT", "TREE", "DECO", "HIDE", "ATT_CZ", "AWEAKEN",
+        "SUNGMAHEE", "OUTPOST", "UNKNOWN_RACE_FLAG1", "UNKNOWN_RACE_FLAG2"
+      ]
+    },
+    "immune_flag": {
+      "flags": [
+        "STUN", "SLOW", "FALL", "CURSE", "POISON", "TERROR", "REFLECT", "UNK_IMMUNE_FLAG", "UNK_IMMUNE_FLAG1", "UNK_IMMUNE_FLAG2",
+        "UNK_IMMUNE_FLAG3", "UNK_IMMUNE_FLAG4", "UNK_IMMUNE_FLAG5", "UNK_IMMUNE_FLAG6", "UNK_IMMUNE_FLAG7", "UNK_IMMUNE_FLAG8"
+      ]
+    }
+  },
+  "structs": {
+    "TypeValue": {"fields": [["type", "u8"], ["value", "i32"]]},
+    "ApplyValue": {"fields": [["type", "u16"], ["value", "i32"]]},
+    "MobSkill": {"fields": [["vnum", "u32"], ["level", "u8"]]},
+    "r199": {
+      "size": 199,
+      "label": "2024",
+      "fields": [
+        ["vnum", "u32"], ["vnum_range", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"],
+        ["subtype", "u8"], ["weight", "u8"], ["size", "u8"], ["anti_flags", "u32"], ["flags", "u32"], ["wear_flags", "u32"],
+        ["immune_flags", "u32"], ["gold", "u32"], ["shop_buy_price", "u32"], ["limits", "TypeValue[2]"],
+        ["applies", "ApplyValue[4]"], ["values", "i32[10]"], ["sockets", "i32[6]"], ["refined_vnum", "u32"],
+        ["refine_set", "u16"], ["material67", "u32"], ["magic_pct", "u8"], ["specular", "u8"], ["socket_pct", "u8"],
+        ["mask_type", "u8"], ["mask_subtype", "u8"]
+      ]
+    },
+    "r207": {
+      "size": 207,
+      "label": "2026",
+      "fields": [
+        ["vnum", "u32"], ["vnum_range", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"],
+        ["subtype", "u8"], ["weight", "u8"], ["size", "u8"], ["anti_flags", "u32"], ["flags", "u32"], ["wear_flags", "u32"],
+        ["immune_flags", "u32"], ["gold", "u32"], ["shop_buy_price", "u32"], ["limits", "TypeValue[2]"],
+        ["applies", "ApplyValue[4]"], ["values", "i32[10]"], ["sockets", "i32[6]"], ["unk_207", "i32[2]"],
+        ["refined_vnum", "u32"], ["refine_set", "u16"], ["material67", "u32"], ["magic_pct", "u8"], ["specular", "u8"],
+        ["socket_pct", "u8"], ["mask_type", "u8"], ["mask_subtype", "u8"]
+      ]
+    },
+    "r255": {
+      "size": 255,
+      "label": "standard, 2011",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"], ["max_hp", "u32"],
+        ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"], ["ai_flags", "u32"], ["race_flags", "u32"],
+        ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"], ["int", "u8"], ["damage", "u32[2]"],
+        ["attack_speed", "i16"], ["move_speed", "i16"], ["aggressive_hp_pct", "u8"], ["aggressive_sight", "u16"],
+        ["attack_range", "u16"], ["enchants", "i8[6]"], ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"],
+        ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"], ["resist_fire", "i8"], ["resist_elect", "i8"],
+        ["resist_magic", "i8"], ["resist_wind", "i8"], ["resist_poison", "i8"], ["resurrection_vnum", "u32"],
+        ["drop_item", "u32"], ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"], ["folder", "char[65]"],
+        ["dam_multiply", "f32"], ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"], ["polymorph_item", "u32"],
+        ["skills", "MobSkill[5]"], ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"], ["sp_deathblow", "u8"],
+        ["sp_revive", "u8"]
+      ]
+    },
+    "r256": {
+      "size": 256,
+      "label": "2014",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"], ["max_hp", "u32"],
+        ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"], ["ai_flags", "u32"], ["race_flags", "u32"],
+        ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"], ["int", "u8"], ["damage", "u32[2]"],
+        ["attack_speed", "i16"], ["move_speed", "i16"], ["aggressive_hp_pct", "u8"], ["aggressive_sight", "u16"],
+        ["attack_range", "u16"], ["enchants", "i8[6]"], ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"],
+        ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"], ["resist_fire", "i8"], ["resist_elect", "i8"],
+        ["resist_magic", "i8"], ["resist_wind", "i8"], ["resist_poison", "i8"], ["resist_bleeding", "i8"],
+        ["resurrection_vnum", "u32"], ["drop_item", "u32"], ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"],
+        ["folder", "char[65]"], ["dam_multiply", "f32"], ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"],
+        ["polymorph_item", "u32"], ["skills", "MobSkill[5]"], ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"],
+        ["sp_deathblow", "u8"], ["sp_revive", "u8"]
+      ]
+    },
+    "r262": {
+      "size": 262,
+      "label": "2015",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"], ["ai_flags", "u32"],
+        ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"], ["int", "u8"],
+        ["damage", "u32[2]"], ["attack_speed", "i16"], ["move_speed", "i16"], ["aggressive_hp_pct", "u8"],
+        ["aggressive_sight", "u16"], ["attack_range", "u16"], ["enchants", "i8[6]"], ["resist_sword", "i8"],
+        ["resist_twohand", "i8"], ["resist_dagger", "i8"], ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"],
+        ["resist_claw", "i8"], ["resist_fire", "i8"], ["resist_elect", "i8"], ["resist_magic", "i8"], ["resist_wind", "i8"],
+        ["resist_poison", "i8"], ["resist_bleeding", "i8"], ["resurrection_vnum", "u32"], ["drop_item", "u32"],
+        ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"], ["folder", "char[65]"], ["dam_multiply", "f32"],
+        ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"], ["polymorph_item", "u32"], ["skills", "MobSkill[5]"],
+        ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"], ["sp_deathblow", "u8"], ["sp_revive", "u8"],
+        ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"], ["sp_rhp_regen", "u8"]
+      ]
+    },
+    "r266": {
+      "size": 266,
+      "label": "2016",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"], ["ai_flags", "u32"],
+        ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"], ["int", "u8"],
+        ["damage", "u32[2]"], ["attack_speed", "i16"], ["move_speed", "i16"], ["aggressive_hp_pct", "u8"],
+        ["aggressive_sight", "u16"], ["attack_range", "u16"], ["enchants", "i8[6]"], ["resist_sword", "i8"],
+        ["resist_twohand", "i8"], ["resist_dagger", "i8"], ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"],
+        ["resist_claw", "i8"], ["resist_fire", "i8"], ["resist_elect", "i8"], ["resist_magic", "i8"], ["resist_wind", "i8"],
+        ["resist_poison", "i8"], ["resist_bleeding", "i8"], ["resurrection_vnum", "u32"], ["drop_item", "u32"],
+        ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"], ["folder", "char[65]"], ["dam_multiply", "f32"],
+        ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"], ["polymorph_item", "u32"], ["skills", "MobSkill[5]"],
+        ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"], ["sp_deathblow", "u8"], ["sp_revive", "u8"],
+        ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"], ["sp_rhp_regen", "u8"], ["hit_range", "f32"]
+      ]
+    },
+    "r276": {
+      "size": 276,
+      "label": "2017",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"], ["ai_flags", "u32"],
+        ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"], ["int", "u8"],
+        ["damage", "u32[2]"], ["attack_speed", "i16"], ["move_speed", "i16"], ["aggressive_hp_pct", "u8"],
+        ["aggressive_sight", "u16"], ["attack_range", "u16"], ["enchants", "i8[6]"], ["resist_fist", "i8"],
+        ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"], ["resist_bell", "i8"], ["resist_fan", "i8"],
+        ["resist_bow", "i8"], ["resist_claw", "i8"], ["resist_fire", "i8"], ["resist_elect", "i8"], ["resist_magic", "i8"],
+        ["resist_wind", "i8"], ["resist_poison", "i8"], ["resist_bleeding", "i8"], ["elementals", "i8[6]"], ["resist_dark", "i8"],
+        ["resist_ice", "i8"], ["resist_earth", "i8"], ["resurrection_vnum", "u32"], ["drop_item", "u32"],
+        ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"], ["folder", "char[65]"], ["dam_multiply", "f32"],
+        ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"], ["polymorph_item", "u32"], ["skills", "MobSkill[5]"],
+        ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"], ["sp_deathblow", "u8"], ["sp_revive", "u8"],
+        ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"], ["sp_rhp_regen", "u8"], ["hit_range", "f32"]
+      ]
+    },
+    "r284": {
+      "size": 284,
+      "label": "2022",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["sungma_exp", "u32"], ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"],
+        ["ai_flags", "u32"], ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"],
+        ["int", "u8"], ["sungma_st", "u8"], ["sungma_dx", "u8"], ["damage", "u32[2]"], ["attack_speed", "i16"],
+        ["move_speed", "i16"], ["aggressive_hp_pct", "u8"], ["aggressive_sight", "u16"], ["attack_range", "u16"],
+        ["enchants", "i8[6]"], ["resist_fist", "i8"], ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"],
+        ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"], ["resist_claw", "i8"], ["resist_fire", "i8"],
+        ["resist_elect", "i8"], ["resist_magic", "i8"], ["resist_wind", "i8"], ["resist_poison", "i8"], ["resist_bleeding", "i8"],
+        ["elementals", "i8[6]"], ["resist_dark", "i8"], ["resist_ice", "i8"], ["resist_earth", "i8"],
+        ["resurrection_vnum", "u32"], ["drop_item", "u32"], ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"],
+        ["folder", "char[65]"], ["dam_multiply", "f32"], ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"],
+        ["polymorph_item", "u32"], ["skills", "MobSkill[5]"], ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"],
+        ["sp_deathblow", "u8"], ["sp_revive", "u8"], ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"],
+        ["sp_rhp_regen", "u8"], ["hit_range", "f32"], ["sungma_ht", "u8"], ["sungma_iq", "u8"]
+      ]
+    },
+    "r288": {
+      "size": 288,
+      "label": "2024",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["sungma_exp", "u32"], ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"],
+        ["ai_flags", "u64"], ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"],
+        ["int", "u8"], ["sungma_st", "u8"], ["sungma_dx", "u8"], ["damage", "u32[2]"], ["attack_speed", "i16"],
+        ["move_speed", "i16"], ["aggressive_hp_pct", "u8"], ["aggressive_sight", "u16"], ["attack_range", "u16"],
+        ["enchants", "i8[6]"], ["resist_fist", "i8"], ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"],
+        ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"], ["resist_claw", "i8"], ["resist_fire", "i8"],
+        ["resist_elect", "i8"], ["resist_magic", "i8"], ["resist_wind", "i8"], ["resist_poison", "i8"], ["resist_bleeding", "i8"],
+        ["elementals", "i8[6]"], ["resist_dark", "i8"], ["resist_ice", "i8"], ["resist_earth", "i8"],
+        ["resurrection_vnum", "u32"], ["drop_item", "u32"], ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"],
+        ["folder", "char[65]"], ["dam_multiply", "f32"], ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"],
+        ["polymorph_item", "u32"], ["skills", "MobSkill[5]"], ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"],
+        ["sp_deathblow", "u8"], ["sp_revive", "u8"], ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"],
+        ["sp_rhp_regen", "u8"], ["hit_range", "f32"], ["sungma_ht", "u8"], ["sungma_iq", "u8"]
+      ]
+    },
+    "r292": {
+      "size": 292,
+      "label": "2026",
+      "fields": [
+        ["vnum", "u32"], ["name", "char[25]"], ["locale_name", "char[25]"], ["type", "u8"], ["rank", "u8"], ["battle_type", "u8"],
+        ["level", "u8"], ["scale_pct", "u8"], ["size", "u8"], ["gold_min", "u32"], ["gold_max", "u32"], ["exp", "u32"],
+        ["sungma_exp", "u32"], ["max_hp", "u32"], ["regen_cycle", "u8"], ["regen_percent", "u8"], ["def", "u16"],
+        ["ai_flags", "u64"], ["race_flags", "u32"], ["immune_flags", "u32"], ["str", "u8"], ["dex", "u8"], ["con", "u8"],
+        ["int", "u8"], ["sungma_st", "u8"], ["sungma_dx", "u8"], ["damage", "u32[2]"], ["attack_speed", "i16"],
+        ["move_speed", "i16"], ["aggressive_hp_pct", "u8"], ["aggressive_sight", "u16"], ["attack_range", "u16"],
+        ["enchants", "i8[6]"], ["resist_fist", "i8"], ["resist_sword", "i8"], ["resist_twohand", "i8"], ["resist_dagger", "i8"],
+        ["resist_bell", "i8"], ["resist_fan", "i8"], ["resist_bow", "i8"], ["resist_claw", "i8"], ["resist_fire", "i8"],
+        ["resist_elect", "i8"], ["resist_magic", "i8"], ["resist_wind", "i8"], ["resist_poison", "i8"], ["resist_bleeding", "i8"],
+        ["elementals", "i8[6]"], ["resist_dark", "i8"], ["resist_ice", "i8"], ["resist_earth", "i8"],
+        ["resurrection_vnum", "u32"], ["drop_item", "u32"], ["mount_capacity", "u8"], ["on_click", "u8"], ["empire", "u8"],
+        ["folder", "char[65]"], ["dam_multiply", "f32"], ["summon", "u32"], ["drain_sp", "u32"], ["mob_color", "u32"],
+        ["polymorph_item", "u32"], ["skills", "MobSkill[5]"], ["sp_berserk", "u8"], ["sp_stoneskin", "u8"], ["sp_godspeed", "u8"],
+        ["sp_deathblow", "u8"], ["sp_revive", "u8"], ["sp_heal", "u8"], ["sp_ratt_speed", "u8"], ["sp_rcast_speed", "u8"],
+        ["sp_rhp_regen", "u8"], ["hit_range", "f32"], ["sungma_ht", "u8"], ["sungma_iq", "u8"], ["unk_r292", "u32"]
+      ]
+    }
+  },
+  "protos": {
+    "item": {
+      "binary": {
+        "container": "MIPX",
+        "struct": "r207",
+        "key": [173217, 72619434, 408587239, 27973291],
+        "compress": "snappy",
+        "sort": true,
+        "check_unread": true,
+        "full_text": true,
+        "read_also": ["r199"]
+      },
+      "style": {"none": "NONE", "join": " | "},
+      "columns": [
+        {
+          "txt": "ITEM_VNUM~RANGE",
+          "field": "vnum",
+          "kind": "vnum_range",
+          "range": "vnum_range",
+          "sql_range": "vnum_range",
+          "group": "Identity"
+        },
+        {"txt": "ITEM_NAME(K)", "field": "name", "kind": "text", "group": "Identity"},
+        {"txt": null, "kind": "locale_name", "group": "Identity"},
+        {"txt": "ITEM_TYPE", "field": "type", "kind": "enum", "tokens": "item_type", "required": true, "group": "Identity"},
+        {
+          "txt": "SUB_TYPE",
+          "field": "subtype",
+          "kind": "subtype",
+          "tokens": "item_subtype",
+          "required": true,
+          "group": "Identity"
+        },
+        {"txt": "SIZE", "field": "size", "group": "Identity"},
+        {
+          "txt": "ANTI_FLAG",
+          "field": "anti_flags",
+          "kind": "flags",
+          "tokens": "anti_flag",
+          "sql": "antiflag",
+          "group": "Flags & Wear"
+        },
+        {"txt": "FLAG", "field": "flags", "kind": "flags", "tokens": "item_flag", "sql": "flag", "group": "Flags & Wear"},
+        {
+          "txt": "ITEM_WEAR",
+          "field": "wear_flags",
+          "kind": "flags",
+          "tokens": "wear_flag",
+          "sql": "wearflag",
+          "group": "Flags & Wear"
+        },
+        {
+          "txt": "IMMUNE",
+          "field": "immune_flags",
+          "kind": "flags",
+          "tokens": "item_immune",
+          "sql": "immuneflag",
+          "group": "Flags & Wear"
+        },
+        {"txt": "GOLD", "field": "gold", "group": "Economy"},
+        {"txt": "SHOP_BUY_PRICE", "field": "shop_buy_price", "group": "Economy"},
+        {"txt": "REFINE", "field": "refined_vnum", "group": "Misc"},
+        {"txt": "REFINESET", "field": "refine_set", "group": "Misc"},
+        {"txt": "MAGIC_PCT", "field": "magic_pct", "group": "Misc"},
+        {
+          "txt": "LIMIT_TYPE0",
+          "field": "limits[0].type",
+          "kind": "enum",
+          "tokens": "limit_type",
+          "sql": "limittype0",
+          "required": true,
+          "group": "Requirements"
+        },
+        {"txt": "LIMIT_VALUE0", "field": "limits[0].value", "sql": "limitvalue0", "group": "Requirements"},
+        {
+          "txt": "LIMIT_TYPE1",
+          "field": "limits[1].type",
+          "kind": "enum",
+          "tokens": "limit_type",
+          "sql": "limittype1",
+          "required": true,
+          "group": "Requirements"
+        },
+        {"txt": "LIMIT_VALUE1", "field": "limits[1].value", "sql": "limitvalue1", "group": "Requirements"},
+        {
+          "txt": "ADDON_TYPE0",
+          "field": "applies[0].type",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "sql": "applytype0",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE0", "field": "applies[0].value", "sql": "applyvalue0", "group": "Bonuses"},
+        {
+          "txt": "ADDON_TYPE1",
+          "field": "applies[1].type",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "sql": "applytype1",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE1", "field": "applies[1].value", "sql": "applyvalue1", "group": "Bonuses"},
+        {
+          "txt": "ADDON_TYPE2",
+          "field": "applies[2].type",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "sql": "applytype2",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE2", "field": "applies[2].value", "sql": "applyvalue2", "group": "Bonuses"},
+        {
+          "txt": "ADDON_TYPE3",
+          "field": "applies[3].type",
+          "kind": "enum",
+          "tokens": "apply_type",
+          "sql": "applytype3",
+          "required": true,
+          "group": "Bonuses"
+        },
+        {"txt": "ADDON_VALUE3", "field": "applies[3].value", "sql": "applyvalue3", "group": "Bonuses"},
+        {"txt": "VALUE0", "field": "values[0]", "sql": "value0", "group": "Values"},
+        {"txt": "VALUE1", "field": "values[1]", "sql": "value1", "group": "Values"},
+        {"txt": "VALUE2", "field": "values[2]", "sql": "value2", "group": "Values"},
+        {"txt": "VALUE3", "field": "values[3]", "sql": "value3", "group": "Values"},
+        {"txt": "VALUE4", "field": "values[4]", "sql": "value4", "group": "Values"},
+        {"txt": "VALUE5", "field": "values[5]", "sql": "value5", "group": "Values"},
+        {"txt": "VALUE6", "field": "values[6]", "sql": "value6", "group": "Values"},
+        {"txt": "VALUE7", "field": "values[7]", "sql": "value7", "group": "Values"},
+        {"txt": "VALUE8", "field": "values[8]", "sql": "value8", "group": "Values"},
+        {"txt": "VALUE9", "field": "values[9]", "sql": "value9", "group": "Values"},
+        {"txt": "Specular", "field": "specular", "group": "Misc"},
+        {"txt": "SOCKET", "field": "socket_pct", "group": "Misc"},
+        {"txt": "ATTU_ADDON", "field": "addon_type", "unbound": true, "group": "Misc"},
+        {"txt": "SOCKET0", "field": "sockets[0]", "sql": "socket0", "group": "Sockets"},
+        {"txt": "SOCKET1", "field": "sockets[1]", "sql": "socket1", "group": "Sockets"},
+        {"txt": "SOCKET2", "field": "sockets[2]", "sql": "socket2", "group": "Sockets"},
+        {"txt": "SOCKET3", "field": "sockets[3]", "sql": "socket3", "group": "Sockets"},
+        {"txt": "SOCKET4", "field": "sockets[4]", "sql": "socket4", "group": "Sockets"},
+        {"txt": "SOCKET5", "field": "sockets[5]", "sql": "socket5", "group": "Sockets"},
+        {"txt": "WEIGHT", "field": "weight", "group": "Misc"},
+        {"txt": "MATERIAL67", "field": "material67", "group": "Misc"},
+        {"txt": "MASK_TYPE", "field": "mask_type", "kind": "enum", "tokens": "mask_type", "required": true, "group": "Identity"},
+        {
+          "txt": "MASK_SUB_TYPE",
+          "field": "mask_subtype",
+          "kind": "subtype",
+          "tokens": "mask_subtype",
+          "parent": "mask_type",
+          "sql": "mask_sub_type",
+          "required": true,
+          "group": "Identity"
+        },
+        {"txt": "UNK_207_0", "field": "unk_207[0]", "sql": "unk_207_0", "group": "Misc"},
+        {"txt": "UNK_207_1", "field": "unk_207[1]", "sql": "unk_207_1", "group": "Misc"}
+      ],
+      "rules": [
+        {
+          "rule": "vnum_list",
+          "column": "addon_type",
+          "span": 9,
+          "value": -1,
+          "otherwise": 0,
+          "when": ["bin"],
+          "vnums": [
+            180, 190, 290, 300, 310, 1130, 1170, 1180, 2150, 2170, 2200, 3160, 3210, 3220, 5110, 5120, 5160, 6010, 6060, 6070,
+            6120, 7160, 7300
+          ]
+        }
+      ]
+    },
+    "mob": {
+      "binary": {
+        "container": "MMPT",
+        "struct": "r292",
+        "key": [4813894, 18955, 552631, 6822045],
+        "compress": "snappy",
+        "check_unread": true,
+        "full_text": true,
+        "read_also": ["r255", "r256", "r262", "r266", "r276", "r284", "r288"]
+      },
+      "style": {"none": "", "join": ","},
+      "columns": [
+        {"txt": "VNUM", "field": "vnum", "group": "Identity"},
+        {"txt": "NAME", "field": "name", "kind": "text", "group": "Identity"},
+        {"txt": null, "kind": "locale_name", "group": "Identity"},
+        {"txt": "RANK", "field": "rank", "kind": "enum", "tokens": "mob_rank", "group": "Identity"},
+        {"txt": "TYPE", "field": "type", "kind": "enum", "tokens": "mob_type", "group": "Identity"},
+        {"txt": "BATTLE_TYPE", "field": "battle_type", "kind": "enum", "tokens": "battle_type", "group": "Identity"},
+        {"txt": "LEVEL", "field": "level", "group": "Identity"},
+        {"txt": "SIZE", "field": "size", "kind": "enum", "tokens": "mob_size", "base": 1, "group": "Identity"},
+        {"txt": "AI_FLAG", "field": "ai_flags", "kind": "flags", "tokens": "ai_flag64", "sql": "ai_flag", "group": "Behavior"},
+        {"txt": "MOUNT_CAPACITY", "field": "mount_capacity", "group": "Identity"},
+        {
+          "txt": "RACE_FLAG",
+          "field": "race_flags",
+          "kind": "flags",
+          "tokens": "race_flag",
+          "sql": "setRaceFlag",
+          "group": "Race & Immunity"
+        },
+        {
+          "txt": "IMMUNE_FLAG",
+          "field": "immune_flags",
+          "kind": "flags",
+          "tokens": "immune_flag",
+          "sql": "setImmuneFlag",
+          "group": "Race & Immunity"
+        },
+        {"txt": "EMPIRE", "field": "empire", "group": "Identity"},
+        {"txt": "FOLDER", "field": "folder", "kind": "text", "group": "Identity"},
+        {"txt": "ON_CLICK", "field": "on_click", "group": "Identity"},
+        {"txt": "ST", "field": "str", "sql": "st", "group": "Stats"},
+        {"txt": "DX", "field": "dex", "sql": "dx", "group": "Stats"},
+        {"txt": "HT", "field": "con", "sql": "ht", "group": "Stats"},
+        {"txt": "IQ", "field": "int", "sql": "iq", "group": "Stats"},
+        {"txt": "DAMAGE_MIN", "field": "damage[0]", "sql": "damage_min", "group": "Combat"},
+        {"txt": "DAMAGE_MAX", "field": "damage[1]", "sql": "damage_max", "group": "Combat"},
+        {"txt": "MAX_HP", "field": "max_hp", "group": "Stats"},
+        {"txt": "REGEN_CYCLE", "field": "regen_cycle", "group": "Stats"},
+        {"txt": "REGEN_PERCENT", "field": "regen_percent", "group": "Stats"},
+        {"txt": "GOLD_MIN", "field": "gold_min", "group": "Rewards"},
+        {"txt": "GOLD_MAX", "field": "gold_max", "group": "Rewards"},
+        {"txt": "EXP", "field": "exp", "group": "Rewards"},
+        {"txt": "DEF", "field": "def", "group": "Stats"},
+        {"txt": "ATTACK_SPEED", "field": "attack_speed", "group": "Combat"},
+        {"txt": "MOVE_SPEED", "field": "move_speed", "group": "Combat"},
+        {"txt": "AGGRESSIVE_HP_PCT", "field": "aggressive_hp_pct", "group": "Combat"},
+        {"txt": "AGGRESSIVE_SIGHT", "field": "aggressive_sight", "group": "Combat"},
+        {"txt": "ATTACK_RANGE", "field": "attack_range", "group": "Combat"},
+        {"txt": "DROP_ITEM", "field": "drop_item", "group": "Rewards"},
+        {"txt": "RESURRECTION_VNUM", "field": "resurrection_vnum", "group": "Misc"},
+        {"txt": "ENCHANT_CURSE", "field": "enchants[0]", "sql": "enchant_curse", "group": "Enchants"},
+        {"txt": "ENCHANT_SLOW", "field": "enchants[1]", "sql": "enchant_slow", "group": "Enchants"},
+        {"txt": "ENCHANT_POISON", "field": "enchants[2]", "sql": "enchant_poison", "group": "Enchants"},
+        {"txt": "ENCHANT_STUN", "field": "enchants[3]", "sql": "enchant_stun", "group": "Enchants"},
+        {"txt": "ENCHANT_CRITICAL", "field": "enchants[4]", "sql": "enchant_critical", "group": "Enchants"},
+        {"txt": "ENCHANT_PENETRATE", "field": "enchants[5]", "sql": "enchant_penetrate", "group": "Enchants"},
+        {"txt": "RESIST_SWORD", "field": "resist_sword", "group": "Resists"},
+        {"txt": "RESIST_TWOHAND", "field": "resist_twohand", "group": "Resists"},
+        {"txt": "RESIST_DAGGER", "field": "resist_dagger", "group": "Resists"},
+        {"txt": "RESIST_BELL", "field": "resist_bell", "group": "Resists"},
+        {"txt": "RESIST_FAN", "field": "resist_fan", "group": "Resists"},
+        {"txt": "RESIST_BOW", "field": "resist_bow", "group": "Resists"},
+        {"txt": "RESIST_FIRE", "field": "resist_fire", "group": "Resists"},
+        {"txt": "RESIST_ELECT", "field": "resist_elect", "group": "Resists"},
+        {"txt": "RESIST_MAGIC", "field": "resist_magic", "group": "Resists"},
+        {"txt": "RESIST_WIND", "field": "resist_wind", "group": "Resists"},
+        {"txt": "RESIST_POISON", "field": "resist_poison", "group": "Resists"},
+        {"txt": "DAM_MULTIPLY", "field": "dam_multiply", "kind": "real", "group": "Combat"},
+        {"txt": "SUMMON", "field": "summon", "group": "Misc"},
+        {"txt": "DRAIN_SP", "field": "drain_sp", "group": "Misc"},
+        {"txt": "MOB_COLOR", "field": "mob_color", "group": "Misc"},
+        {"txt": "POLYMORPH_ITEM", "field": "polymorph_item", "group": "Misc"},
+        {"txt": "SKILL_LEVEL0", "field": "skills[0].level", "sql": "skill_level0", "group": "Skills"},
+        {"txt": "SKILL_VNUM0", "field": "skills[0].vnum", "sql": "skill_vnum0", "group": "Skills"},
+        {"txt": "SKILL_LEVEL1", "field": "skills[1].level", "sql": "skill_level1", "group": "Skills"},
+        {"txt": "SKILL_VNUM1", "field": "skills[1].vnum", "sql": "skill_vnum1", "group": "Skills"},
+        {"txt": "SKILL_LEVEL2", "field": "skills[2].level", "sql": "skill_level2", "group": "Skills"},
+        {"txt": "SKILL_VNUM2", "field": "skills[2].vnum", "sql": "skill_vnum2", "group": "Skills"},
+        {"txt": "SKILL_LEVEL3", "field": "skills[3].level", "sql": "skill_level3", "group": "Skills"},
+        {"txt": "SKILL_VNUM3", "field": "skills[3].vnum", "sql": "skill_vnum3", "group": "Skills"},
+        {"txt": "SKILL_LEVEL4", "field": "skills[4].level", "sql": "skill_level4", "group": "Skills"},
+        {"txt": "SKILL_VNUM4", "field": "skills[4].vnum", "sql": "skill_vnum4", "group": "Skills"},
+        {"txt": "SP_BERSERK", "field": "sp_berserk", "group": "Special points"},
+        {"txt": "SP_STONESKIN", "field": "sp_stoneskin", "group": "Special points"},
+        {"txt": "SP_GODSPEED", "field": "sp_godspeed", "group": "Special points"},
+        {"txt": "SP_DEATHBLOW", "field": "sp_deathblow", "group": "Special points"},
+        {"txt": "SP_REVIVE", "field": "sp_revive", "group": "Special points"},
+        {"txt": "SCALE_PCT", "field": "scale_pct", "group": "Identity"},
+        {"txt": "SUNGMA_EXP", "field": "sungma_exp", "group": "Rewards"},
+        {"txt": "SUNGMA_ST", "field": "sungma_st", "group": "Stats"},
+        {"txt": "SUNGMA_DX", "field": "sungma_dx", "group": "Stats"},
+        {"txt": "SUNGMA_HT", "field": "sungma_ht", "group": "Stats"},
+        {"txt": "SUNGMA_IQ", "field": "sungma_iq", "group": "Stats"},
+        {"txt": "RESIST_FIST", "field": "resist_fist", "group": "Resists"},
+        {"txt": "RESIST_CLAW", "field": "resist_claw", "group": "Resists"},
+        {"txt": "RESIST_BLEEDING", "field": "resist_bleeding", "group": "Resists"},
+        {"txt": "ATT_ELEC", "field": "elementals[0]", "sql": "att_elec", "group": "Elements"},
+        {"txt": "ATT_FIRE", "field": "elementals[1]", "sql": "att_fire", "group": "Elements"},
+        {"txt": "ATT_ICE", "field": "elementals[2]", "sql": "att_ice", "group": "Elements"},
+        {"txt": "ATT_WIND", "field": "elementals[3]", "sql": "att_wind", "group": "Elements"},
+        {"txt": "ATT_EARTH", "field": "elementals[4]", "sql": "att_earth", "group": "Elements"},
+        {"txt": "ATT_DARK", "field": "elementals[5]", "sql": "att_dark", "group": "Elements"},
+        {"txt": "RESIST_DARK", "field": "resist_dark", "group": "Elements"},
+        {"txt": "RESIST_ICE", "field": "resist_ice", "group": "Elements"},
+        {"txt": "RESIST_EARTH", "field": "resist_earth", "group": "Elements"},
+        {"txt": "SP_HEAL", "field": "sp_heal", "group": "Special points"},
+        {"txt": "SP_RATT_SPEED", "field": "sp_ratt_speed", "group": "Special points"},
+        {"txt": "SP_RCAST_SPEED", "field": "sp_rcast_speed", "group": "Special points"},
+        {"txt": "SP_RHP_REGEN", "field": "sp_rhp_regen", "group": "Special points"},
+        {"txt": "HIT_RANGE", "field": "hit_range", "kind": "real", "group": "Combat"},
+        {"txt": "UNK_R292", "field": "unk_r292", "group": "Misc"}
+      ]
+    }
+  }
+}

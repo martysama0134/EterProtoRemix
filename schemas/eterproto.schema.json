@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "eterproto schema",
+  "type": "object",
+  "required": ["eterproto"],
+  "properties": {
+    "eterproto": { "const": 1 },
+    "label": { "type": "string", "description": "shown after the name: r207 (2026)" },
+    "description": { "type": "string", "description": "shown by eterproto-cli profiles and the GUI's profile picker" },
+    "extends": { "type": "string", "description": "profile name, builtin:<name> or path this file is merged over (objects key by key, arrays replaced, null deletes)" },
+    "tokens": {
+      "type": "object",
+      "patternProperties": { "^[$_]": {} },
+      "additionalProperties": { "$ref": "#/definitions/tokenTable" }
+    },
+    "structs": {
+      "type": "object",
+      "patternProperties": { "^[$_]": {} },
+      "additionalProperties": { "$ref": "#/definitions/struct" }
+    },
+    "protos": { "type": "object", "patternProperties": { "^[$_]": {} } }
+  },
+  "patternProperties": { "^[$_]": {} },
+  "additionalProperties": false,
+  "if": { "required": ["extends"] },
+  "then": {
+    "description": "An extension: only the differences; null removes an inherited entry.",
+    "properties": { "protos": { "additionalProperties": { "oneOf": [{ "$ref": "#/definitions/protoPatch" }, { "type": "null" }] } } }
+  },
+  "else": {
+    "required": ["protos"],
+    "properties": { "protos": { "minProperties": 1, "additionalProperties": { "$ref": "#/definitions/proto" } } }
+  },
+  "definitions": {
+    "names": { "type": "array", "items": { "type": "string" } },
+    "tokenTable": {
+      "oneOf": [
+        { "$ref": "#/definitions/names", "description": "enum: index = value" },
+        {
+          "type": "object", "patternProperties": { "^[$_]": {} }, "required": ["flags"], "additionalProperties": false,
+          "properties": { "flags": { "type": "array", "items": { "type": "string" }, "maxItems": 64 } },
+          "description": "flags: index = bit"
+        },
+        {
+          "type": "object", "patternProperties": { "^[$_]": {} }, "required": ["parent"],
+          "properties": { "parent": { "type": "string", "description": "enum table whose value picks the list" } },
+          "additionalProperties": { "$ref": "#/definitions/names" },
+          "description": "subtypes: keys are parent tokens or numbers"
+        }
+      ]
+    },
+    "struct": {
+      "type": "object", "patternProperties": { "^[$_]": {} }, "required": ["fields"], "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer", "minimum": 1, "description": "checked against the fields" },
+        "label": { "type": "string", "description": "shown after the name: r207 (2026)" },
+        "fields": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "string" },
+            "description": "[name, type] or [name, type, C++ path]; type is u8..u64, i8..i64, f32, f64, char[N], a struct, or any of these with [N]"
+          }
+        }
+      }
+    },
+    "style": {
+      "type": "object", "patternProperties": { "^[$_]": {} }, "additionalProperties": false,
+      "properties": { "none": { "type": "string" }, "join": { "type": "string" }, "base": { "type": "integer" } }
+    },
+    "binary": {
+      "type": "object", "patternProperties": { "^[$_]": {} }, "required": ["container", "struct", "key"], "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "container": { "enum": ["MIPX", "MMPT"] },
+        "struct": { "type": "string" },
+        "key": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "integer", "minimum": 0, "maximum": 4294967295 } },
+        "sort": { "type": "boolean" },
+        "read_also": { "$ref": "#/definitions/names" },
+        "compress": { "enum": ["lzo", "snappy"], "description": "what pack writes (MCOZ or MCSP); reading detects either" },
+        "check_unread": { "type": "boolean", "description": "warn when a read record has non-zero bytes in a field no column holds" },
+        "full_text": { "type": "boolean", "description": "text may fill its whole field with no terminating zero" }
+      }
+    },
+    "column": {
+      "type": "object", "required": ["txt"], "additionalProperties": false,
+      "patternProperties": { "^[$_]": {} },
+      "properties": {
+        "txt": { "type": ["string", "null"] },
+        "kind": { "enum": ["number", "real", "text", "enum", "flags", "subtype", "vnum_range", "locale_name"] },
+        "field": { "type": "string" },
+        "range": { "type": "string" },
+        "tokens": { "type": "string" },
+        "parent": { "type": "string" },
+        "required": { "type": "boolean" },
+        "none": { "type": "string" },
+        "join": { "type": "string" },
+        "base": { "type": "integer" },
+        "sql": { "type": ["string", "null"] },
+        "sql_range": { "type": "string" },
+        "sql_set": { "type": "boolean" },
+        "unbound": { "type": "boolean", "description": "the column is only in txt/SQL; without it, a field no struct has is an error" },
+        "group": { "type": "string", "description": "edit panel group in eterproto-gui; ignored by the CLI" }
+      }
+    },
+    "rule": {
+      "type": "object", "required": ["rule"],
+      "properties": {
+        "rule": { "enum": ["clamp", "set", "index_of", "clear_if_equal", "vnum_list", "default_vnum_range", "sell_price_check"] },
+        "when": { "type": "array", "minItems": 1, "items": { "enum": ["txt", "sql", "bin", "server"] } }
+      }
+    },
+    "protoPatch": {
+      "type": "object", "additionalProperties": false, "patternProperties": { "^[$_]": {} },
+      "properties": {
+        "txt": { "type": "string" }, "names": { "type": "string" }, "sql": { "type": "string" }, "key": { "type": "string" },
+        "binary": { "type": "object", "description": "keys as in binary; only the ones that change" },
+        "server": { "type": ["string", "null"] }, "style": { "$ref": "#/definitions/style" },
+        "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/column" } },
+        "rules": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+      }
+    },
+    "proto": {
+      "type": "object", "required": ["columns"], "additionalProperties": false,
+      "patternProperties": { "^[$_]": {} },
+      "properties": {
+        "txt": { "type": "string" },
+        "names": { "type": "string" },
+        "sql": { "type": "string" },
+        "key": { "type": "string" },
+        "binary": { "$ref": "#/definitions/binary" },
+        "server": { "type": "string" },
+        "style": { "$ref": "#/definitions/style" },
+        "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/column" } },
+        "rules": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+      }
+    }
+  }
+}

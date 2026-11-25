@@ -1,0 +1,34 @@
+# EterProto ReMIX
+
+One tool for Metin2 `item_proto` and `mob_proto`: txt (+ names files), SQL and the client binaries (structs named by
+size: r156, r199, r207 and the older ones, LZO and Snappy blocks), driven by a JSON schema you can edit.
+
+- `eterproto-cli.exe`: `check`, `pack`, `unpack`, `convert`, `diff`, `update` (SQL-like edits of the txt), `migrate`,
+  `lint`, `profiles`, `gen`, `sql`, `import`, `install-skill`.
+- `eterproto-gui.exe`: editor with tabs, filters, an edit panel, mass update and per-country names.
+
+Windows only. [Releases](../../releases) has a setup and a portable zip for 64-bit (`x64`) and 32-bit (`x86`)
+Windows. The manual is [package/README.md](package/README.md), the changes are in
+[CHANGELOG.md](CHANGELOG.md).
+
+## Build
+
+Needs Visual Studio 2022 or later with the C++ tools (CMake and Ninja come with its CMake component), Python 3 and
+[vcpkg](https://github.com/microsoft/vcpkg) (`VCPKG_ROOT` set). The scripts find Visual Studio on their own:
+
+```bat
+python tools\build.py --test                  :: x64 Debug build + tests (--arch x86, --config Release)
+python package\package.py --arch x64          :: dist\eterproto-remix-<version>-x64-portable.zip
+make-installer.bat --arch x64                 :: portable zip + dist\eterproto-remix-<version>-x64-setup.exe (Inno Setup 6)
+```
+
+For a shell with the toolchain on PATH (`cmake --preset x64`, `cmake --build --preset x64-debug`...), run
+`tools\dev.bat [x64|x86]` in cmd.
+
+Pushing a `vX.Y.Z` tag (matching `VERSION`) runs `.github/workflows/release.yml`: it builds and tests both
+architectures and creates a draft release with a setup and a portable zip for each.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party libraries: lzokay (MIT), Snappy (BSD-3-Clause), Dear ImGui (MIT), doctest
+(MIT, tests only).

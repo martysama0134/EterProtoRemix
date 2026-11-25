@@ -1,0 +1,269 @@
+#pragma once
+
+#include "MassUpdate.h"
+#include "Settings.h"
+
+#include "Codepage.h"
+#include "Profiles.h"
+#include "Statement.h"
+#include "StatementText.h"
+#include "TextSource.h"
+
+#include <eterproto/Schema.h>
+
+#include <windows.h>
+
+#include <cstddef>
+#include <exception>
+#include <filesystem>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace eterproto::gui {
+
+inline constexpr std::size_t kNever = std::numeric_limits<std::size_t>::max();
+
+struct IssueLine
+{
+    std::size_t row = kNoColumn;      // table row, kNoColumn for the header or a skipped row
+    std::size_t column = kNoColumn;
+    std::size_t fileLine = 0;         // physical line in the txt as loaded, 0 if none
+    std::string columnName;
+    std::string message;
+    bool warning = false;
+    bool live = false;                // from an edit in this session, not from loading
+};
+
+struct ProtoTab
+{
+    const Proto* proto = nullptr;
+    std::shared_ptr<const Schema> schema;   // a binary read with another profile than the session's keeps it here
+    std::filesystem::path binary;           // the packed file the rows come from, empty for txt
+    std::unique_ptr<app::TextSource> source;
+    std::vector<std::size_t> columns;    // shown columns: txt columns and the locale name
+    std::vector<std::size_t> view;       // visible rows in display order
+    std::size_t current = kNoColumn;     // row shown in the edit panel
+    std::vector<char> selected;          // per row
+    std::size_t anchor = kNoColumn;      // shift-click anchor
+    int sortColumn = -1;
+    bool sortDescending = false;
+    bool scrollToCurrent = false;
+
+    // Filter bar
+    char search[256] = {};
+    char where[1024] = {};
+    char vnumFrom[24] = {};
+    char vnumTo[24] = {};
+    char levelFrom[24] = {};
+    char levelTo[24] = {};
+    std::vector<std::pair<std::size_t, int>> enumFilters;   // column -> token index, -1 for all
+    bool changedOnly = false;
+    bool missingOnly = false;             // country mode: rows whose shown country name is a fallback
+    std::string countrySearch;            // country mode: the search text, lower-cased, matched against the shown names
+    bool filterDirty = true;
+    std::optional<app::Filter> filter;    // the last condition that compiled
+    std::string condition;
+    std::string filterError;
+    std::size_t viewVersion = kNever;
+
+    // Caches keyed on EditTable::Version()
+    std::size_t dirtyCount = 0;
+    std::size_t dirtyVersion = kNever;
+    std::vector<IssueLine> issues;
+    std::map<std::pair<std::size_t, std::size_t>, std::string> cellIssues;
+    std::size_t issuesVersion = kNever;
+    std::vector<std::pair<std::string, std::vector<std::size_t>>> groups;   // edit panel groups, built on first use
+
+    app::EditTable& Table() { return source->Table(); }
+    const app::EditTable& Table() const { return source->Table(); }
+};
+
+class App
+{
+public:
+    App(Settings& settings, HWND window);
+
+    // Draws everything once. No exception leaves it.
+    void Frame();
+    // false (and an error modal) when the folder can't be opened.
+    // file: open just that proto txt (opened or dropped), whatever its name.
+    bool OpenFolder(const std::filesystem::path& dir, const std::filesystem::path& file = {});
+    // A dropped or picked path: a folder, item_proto / mob_proto (packed), their .txt or a names file.
+    void OpenPath(const std::filesystem::path& path);
+    void RefreshView(ProtoTab& tab);
+    std::vector<ProtoTab>& Tabs() { return tabs_; }
+    app::Codepages& CurrentCodepages() { return codepages_; }
+    ProtoTab* ActiveTab();
+
+    // WM_CLOSE: true when the window may close.
+    bool RequestClose();
+    void ShowError(std::string message);
+    // The message in the error modal, empty when none is up.
+    const std::string& ErrorText() const noexcept { return error_; }
+
+    // Runs a user action; an exception becomes an error modal.
+    template <class Action>
+    void Guard(Action&& action)
+    {
+        try
+        {
+            action();
+        }
+        catch (const std::exception& error)
+        {
+            ShowError(error.what());
+        }
+    }
+
+    // A cell as UTF-8 text: tokens for enums/flags, decoded bytes for text.
+    std::string Display(const ProtoTab& tab, std::size_t row, std::size_t column) const;
+    std::size_t DirtyCount(ProtoTab& tab);
+    // Load issues plus range problems of edited cells; rebuilt when the table changes.
+    void UpdateIssues(ProtoTab& tab);
+    void JumpTo(ProtoTab& tab, std::size_t row);
+    void CompileFilter(ProtoTab& tab);
+    bool showIssues = false;
+    bool showMassUpdate = false;
+    Settings& Prefs() { return settings_; }
+    // The row editor on the right; hidden, the grid takes the whole width. Remembered in the GUI settings.
+    bool EditPanelShown() const noexcept { return settings_.editPanel; }
+    void ShowEditPanel(bool show);
+
+    // Country mode: the folder's country codes (empty: a plain folder) and the one shown as LOCALE_NAME (-1: the root
+    // names). Country names are table columns after the proto's own.
+    const std::vector<std::string>& Countries() const noexcept { return countries_; }
+    void PickCountry(int index);
+    void ShowAllCountries(bool all);
+    bool AllCountries() const noexcept { return allCountries_; }
+    // The schema column a table column shows (a country column shows LOCALE_NAME), and its header name.
+    const Column& ColumnOf(const ProtoTab& tab, std::size_t column) const;
+    std::string ColumnName(const ProtoTab& tab, std::size_t column) const;
+    // A country cell without its own name: Display shows the root (or Korean) name instead.
+    bool IsFallback(const ProtoTab& tab, std::size_t row, std::size_t column) const;
+    // UTF-8 text as the bytes the column stores, in its code page; nullopt when the code page can't hold it.
+    std::optional<std::string> EncodeCell(const ProtoTab& tab, std::size_t column, std::string_view utf8) const;
+    unsigned CodepageOf(const ProtoTab& tab, std::size_t column) const;
+
+private:
+    // What to do once unsaved changes are saved or discarded.
+    enum class After
+    {
+        None,
+        Close,
+        Pick,
+        Open,
+        Reload,
+        CloseFiles,
+        Profile,
+        OpenText,
+        OpenBinary,
+        PackCountries,
+        Import,
+    };
+
+    void Request(After after, std::filesystem::path path = {});
+    void Continue();
+    bool AnyDirty();
+    void RequestSave(std::vector<std::size_t> tabs, bool normalized);
+    void RunSaves();
+    void DrawMenu();
+    void DrawStatus();
+    void DrawModals();
+    void PickAndOpen();
+    // File > Close: back to the state at startup, nothing of the closed folder (profile, countries, a pending switch) kept.
+    void CloseFiles();
+    void UpdateTitle();
+    // Checks that the profile fits the open txt files, then switches once unsaved edits are dealt with.
+    void RequestProfile(const app::ProfileListing& listing);
+    // Writes "schema" into the folder's eterproto.json and reloads; a failed reload restores the file.
+    void SwitchProfile(const std::string& ref);
+    // The txt files don't fit the picked profile: converts them in memory and asks before writing.
+    void PrepareConversion(const std::string& ref);
+    // Writes the converted files (each keeps a .bak copy), switches and reloads; a failed reload restores everything.
+    void Convert();
+    void DrawProfileAndCodepage();
+    void DrawCountryPicker();
+    // Packs every country from the files on disk (<folder>/<country>/<binary>, backups kept) and shows the result.
+    void PackCountries();
+    ProtoTab* TabOf(const std::string& proto);
+    void ShowTab(ProtoTab& tab);
+    // Adds the tab, or replaces the one of the same proto (two would save to the same files), and shows it.
+    void PutTab(ProtoTab tab);
+    void OpenTextFile(const std::filesystem::path& path);
+    // A packed proto: read with the folder's profile when it can, else the built-in that has its record size.
+    void OpenBinary(const std::filesystem::path& path);
+    void ApplyNames(const std::filesystem::path& path, const std::string& proto);
+    // Paths dropped on the window (or by --automate) since the last frame.
+    void DrainDrops();
+    bool binary_ = false;   // the tabs come from packed files: Save writes txt files next to them
+    // Unpack client locales: picks the client's locale folder and a destination, then shows what differs (Convert / Cancel).
+    void ImportLocales();
+    // Writes the shared txt and the names (backups kept), eterproto.json when the destination has none, and opens it.
+    void RunImport();
+    struct Import
+    {
+        std::filesystem::path client;
+        std::filesystem::path dest;
+        std::vector<std::string> countries;
+        std::string ref;           // the profile as the destination's eterproto.json names it
+        bool writeConfig = false;  // the destination has no eterproto.json yet
+        std::shared_ptr<Schema> schema;   // the profile the client is read with
+    };
+    std::optional<Import> import_;
+    // The columns a tab shows: the schema's, with LOCALE_NAME swapped for the picked country, or every country after them.
+    std::vector<std::size_t> ShownColumns(const ProtoTab& tab) const;
+    void ApplyColumns();
+
+    Settings& settings_;
+    std::vector<std::string> countries_;
+    int picked_ = -1;
+    bool allCountries_ = false;
+    HWND window_;
+    std::filesystem::path folder_;
+    app::LoadedProfile profile_;
+    app::ProfileSearch search_;
+    std::vector<app::ProfileListing> profiles_;
+    std::string pendingProfile_;
+    bool pendingConvert_ = false;
+    struct Conversion
+    {
+        std::string ref;
+        std::unique_ptr<Schema> schema;
+        std::vector<std::pair<const Proto*, std::vector<Row>>> files;
+    };
+    std::optional<Conversion> conversion_;
+    std::unique_ptr<Schema> schema_;
+    std::vector<ProtoTab> tabs_;
+    std::size_t active_ = 0;
+    app::Codepages codepages_;
+    std::string error_;
+    bool openError_ = false;
+    std::wstring title_;
+    MassUpdate massUpdate_;
+    std::optional<std::size_t> selectTab_;
+
+    After after_ = After::None;
+    std::filesystem::path afterPath_;
+    bool allowClose_ = false;
+    std::vector<std::size_t> saveQueue_;
+    app::SaveOptions saveOptions_;
+    std::string modal_;        // popup to open on the next frame
+    std::string modalText_;
+    std::string saveMessage_;
+    std::optional<std::vector<std::size_t>> saveAfterFrame_;
+    bool closeAfterFrame_ = false;
+    bool closeFilesAfterFrame_ = false;
+};
+
+std::optional<std::filesystem::path> PickFolder(HWND owner, const wchar_t* title = L"Open a folder with proto txt files");
+// --automate: the answer the next PickFolder or PickFile gives instead of showing the dialog.
+void QueuePick(std::filesystem::path path);
+// A path dropped on the window; App::Frame opens it.
+void QueueDrop(std::filesystem::path path);
+std::optional<std::filesystem::path> PickFile(HWND owner, const wchar_t* title);
+
+}

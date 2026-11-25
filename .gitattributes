@@ -1,0 +1,22 @@
+### default behavior
+* text=auto eol=lf
+
+### windows (always crlf)
+*.bat eol=crlf
+*.cmd eol=crlf
+*.sln eol=crlf
+*.vcxproj eol=crlf
+*.filters eol=crlf
+
+### unix (always lf)
+*.sh eol=lf
+*.py eol=lf
+
+### binaries
+*.ico binary
+*.png binary
+*.jpg binary
+*.zip binary
+*.7z binary
+*.exe binary
+*.dll binary

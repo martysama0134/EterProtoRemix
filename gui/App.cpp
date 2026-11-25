@@ -1,0 +1,1776 @@
+#include "App.h"
+
+#include "EditPanel.h"
+#include "GridView.h"
+#include "IssuesPanel.h"
+
+#include "Config.h"
+#include "Subprocess.h"
+#include "Commands.h"
+#include "Migrate.h"
+#include "MultiCountry.h"
+#include "ProtoFiles.h"
+#include "Workspace.h"
+#include "WriteSettings.h"
+#include "WorkspaceConfig.h"
+
+#include <eterproto/File.h>
+
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include <shobjidl.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cfloat>
+#include <cstdint>
+#include <stdexcept>
+
+namespace eterproto::gui {
+namespace {
+
+std::optional<std::filesystem::path> RunDialog(HWND owner, bool folders, const wchar_t* title)
+{
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
+        return std::nullopt;
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | (folders ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
+    dialog->SetTitle(title);
+    if (!folders)
+    {
+        // Packed protos have any name and no extension.
+        const COMDLG_FILTERSPEC filter[] = { { L"All files", L"*.*" }, { L"Text files (*.txt)", L"*.txt" } };
+        dialog->SetFileTypes(2, filter);
+    }
+    std::optional<std::filesystem::path> result;
+    if (SUCCEEDED(dialog->Show(owner)))
+    {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&item)))
+        {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)))
+            {
+                result = std::filesystem::path(path);
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+    }
+    dialog->Release();
+    return result;
+}
+
+std::wstring Widen(const std::string& utf8)
+{
+    if (utf8.empty())
+        return {};
+    const auto size = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    std::wstring wide(static_cast<std::size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), wide.data(), size);
+    return wide;
+}
+
+std::vector<std::size_t> DisplayColumns(const Proto& proto)
+{
+    std::vector<std::size_t> columns;
+    if (proto.key != kNoColumn)
+        columns.push_back(proto.key);
+    for (std::size_t i = 0; i < proto.columns.size(); ++i)
+        if (i != proto.key && (proto.columns[i].InText() || proto.columns[i].kind == Kind::LocaleName))
+            columns.push_back(i);
+    return columns;
+}
+
+}
+
+namespace {
+
+std::vector<std::filesystem::path> g_picks;
+
+std::optional<std::filesystem::path> QueuedPick()
+{
+    if (g_picks.empty())
+        return std::nullopt;
+    auto path = std::move(g_picks.front());
+    g_picks.erase(g_picks.begin());
+    return path;
+}
+
+}
+
+void QueuePick(std::filesystem::path path)
+{
+    g_picks.push_back(std::move(path));
+}
+
+std::optional<std::filesystem::path> PickFolder(HWND owner, const wchar_t* title)
+{
+    if (auto queued = QueuedPick())
+        return queued;
+    return RunDialog(owner, true, title);
+}
+
+std::optional<std::filesystem::path> PickFile(HWND owner, const wchar_t* title)
+{
+    if (auto queued = QueuedPick())
+        return queued;
+    return RunDialog(owner, false, title);
+}
+
+App::App(Settings& settings, HWND window)
+    : settings_(settings)
+    , window_(window)
+{
+    UpdateTitle();
+}
+
+ProtoTab* App::ActiveTab()
+{
+    return active_ < tabs_.size() ? &tabs_[active_] : nullptr;
+}
+
+void App::ShowError(std::string message)
+{
+    error_ = std::move(message);
+    openError_ = true;
+}
+
+bool App::RequestClose()
+{
+    if (allowClose_)
+        return true;
+    if (EditPanelEditing())
+    {
+        // Let the field being edited commit first; the frame decides.
+        ImGui::ClearActiveID();
+        closeAfterFrame_ = true;
+        return false;
+    }
+    if (!AnyDirty())
+        return true;
+    Request(After::Close);
+    return false;
+}
+
+bool App::AnyDirty()
+{
+    for (auto& tab : tabs_)
+        if (DirtyCount(tab) > 0)
+            return true;
+    return false;
+}
+
+void App::Request(After after, std::filesystem::path path)
+{
+    after_ = after;
+    afterPath_ = std::move(path);
+    if (AnyDirty())
+    {
+        modal_ = "Unsaved changes";
+        return;
+    }
+    Continue();
+}
+
+void App::Continue()
+{
+    const auto after = after_;
+    after_ = After::None;
+    switch (after)
+    {
+    case After::None:
+        break;
+    case After::Close:
+        allowClose_ = true;
+        PostMessageW(window_, WM_CLOSE, 0, 0);
+        break;
+    case After::Pick:
+        PickAndOpen();
+        break;
+    case After::OpenText:
+        OpenTextFile(afterPath_);
+        break;
+    case After::OpenBinary:
+        OpenBinary(afterPath_);
+        break;
+    case After::Open:
+        OpenFolder(afterPath_);
+        break;
+    case After::Reload:
+    {
+        // The same tabs again, each from the file it came from: a packed file or a txt.
+        std::vector<std::filesystem::path> files;
+        for (const auto& tab : tabs_)
+            files.push_back(tab.binary.empty() ? tab.source->TextFile() : tab.binary);
+        if (files.empty())
+            OpenFolder(std::filesystem::path(folder_));
+        else if (binary_)
+            for (const auto& file : files)
+                OpenBinary(file);
+        else if (OpenFolder(std::filesystem::path(folder_), files.front()))
+            for (std::size_t i = 1; i < files.size(); ++i)
+                OpenTextFile(files[i]);
+        break;
+    }
+    case After::CloseFiles:
+        CloseFiles();
+        break;
+    case After::Profile:
+        SwitchProfile(pendingProfile_);
+        break;
+    case After::PackCountries:
+        PackCountries();
+        break;
+    case After::Import:
+        ImportLocales();
+        break;
+    }
+}
+
+void App::RequestProfile(const app::ProfileListing& listing)
+{
+    // Once saved, "schema" lives in this folder's eterproto.json, so check what it will resolve to from here.
+    auto search = search_;
+    search.baseDir = folder_;
+    const auto ref = app::ProfileReference(listing.id, search, folder_);
+    app::LoadedProfile candidate;
+    const auto schema = app::LoadProfileSchema(ref, search, &candidate);
+    std::string problems;
+    std::size_t found = 0;
+    std::error_code ec;
+    for (const auto& proto : schema.Protos())
+    {
+        if (!std::filesystem::exists(folder_ / app::PathFromUtf8(proto.txtFile), ec))
+            continue;
+        ++found;
+        if (const auto mismatch = app::TextHeaderMismatch(proto, folder_))
+            problems += *mismatch + "\n";
+    }
+    if (found == 0)
+    {
+        ShowError("Profile " + candidate.id.name + " has none of its txt files in this folder, so nothing was changed.");
+        return;
+    }
+    // Headers that don't fit mean the files need converting first; unsaved edits are dealt with before either.
+    pendingProfile_ = ref;
+    pendingConvert_ = !problems.empty();
+    Request(After::Profile);
+}
+
+void App::PrepareConversion(const std::string& ref)
+{
+    auto search = search_;
+    search.baseDir = folder_;
+    app::LoadedProfile target;
+    auto schema = std::make_unique<Schema>(app::LoadProfileSchema(ref, search, &target));
+    Conversion conversion{ ref, nullptr, {} };
+    std::string changes;
+    std::size_t shown = 0;
+    for (const auto& tab : tabs_)
+    {
+        const auto* const to = schema->FindProto(tab.proto->name);
+        if (!to)
+            continue;
+        // From the files on disk: unsaved edits were saved or discarded before this.
+        Context loadCtx(true);
+        app::Report report;
+        const auto rows = app::LoadText(*tab.proto, app::Paths{ folder_, tab.proto }, loadCtx, report);
+        Context ctx(true);
+        std::vector<std::string> notes;
+        auto converted = app::MigrateRows(*tab.proto, *to, rows, ctx, target.id.name, &notes);
+        // One line per column and token, with how many rows have it.
+        std::vector<std::pair<std::string, std::size_t>> grouped;
+        for (const auto& issue : ctx.Issues())
+        {
+            auto line = PathToUtf8(tab.source->TextFile().filename()) + " " + issue.column + (issue.column.empty() ? "" : ": ") + (issue.token.empty() ? "" : "\"" + issue.token + "\" ")
+                + issue.message + (issue.warning ? "" : ", kept as a number");
+            const auto it = std::find_if(grouped.begin(), grouped.end(), [&](const auto& entry) { return entry.first == line; });
+            if (it != grouped.end())
+                ++it->second;
+            else
+                grouped.emplace_back(std::move(line), issue.row ? 1 : 0);
+        }
+        for (const auto& [line, count] : grouped)
+            if (shown++ < 12)
+                changes += line + (count > 1 ? " (" + std::to_string(count) + " rows)" : "") + "\n";
+        for (const auto& note : notes)
+            if (shown++ < 12)
+                changes += PathToUtf8(tab.source->TextFile().filename()) + ": " + note + "\n";
+        conversion.files.emplace_back(to, std::move(converted));
+    }
+    if (shown > 12)
+        changes += "...\n";
+    conversion.schema = std::move(schema);
+    modalText_ = "The txt files here use other columns than profile " + target.id.name + ". Convert them? Columns are matched by field "
+        "and tokens by name; each file keeps a .bak copy.\n\n" + (changes.empty() ? std::string("Nothing is lost.\n") : changes);
+    conversion_ = std::move(conversion);
+    modal_ = "Convert txt files";
+}
+
+void App::Convert()
+{
+    auto conversion = std::move(*conversion_);
+    conversion_.reset();
+    // What to put back if anything fails: (file, its backup or empty when the file is new).
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> written;
+    const auto config = folder_ / L"eterproto.json";
+    const auto configBefore = ReadFile(config);
+    const auto restore = [&] {
+        std::error_code ec;
+        for (const auto& [file, backup] : written)
+        {
+            if (backup.empty())
+                std::filesystem::remove(file, ec);
+            else
+                std::filesystem::copy_file(backup, file, std::filesystem::copy_options::overwrite_existing, ec);
+        }
+        if (configBefore)
+            WriteFile(config, *configBefore);
+        else
+            std::filesystem::remove(config, ec);
+    };
+    try
+    {
+        for (auto& [to, rows] : conversion.files)
+        {
+            const app::Paths paths{ folder_, to };
+            for (const auto& file : { paths.Text(), paths.Names() })
+            {
+                std::error_code ec;
+                if (!std::filesystem::exists(file, ec))
+                {
+                    written.emplace_back(file, std::filesystem::path{});
+                    continue;
+                }
+                const auto backup = app::BackupPath(file);
+                std::filesystem::copy_file(file, backup, ec);
+                if (ec)
+                    throw std::runtime_error("cannot back up " + PathToUtf8(file) + ": " + ec.message());
+                written.emplace_back(file, backup);
+            }
+            app::Report report;
+            app::SaveText(*to, rows, paths, report);
+        }
+        app::SetWorkspaceSchema(config, conversion.ref);
+    }
+    catch (const std::exception& error)
+    {
+        restore();
+        ShowError(std::string("Converting failed, nothing was changed: ") + error.what());
+        return;
+    }
+    if (!OpenFolder(std::filesystem::path(folder_)))
+    {
+        restore();
+        return;
+    }
+    saveMessage_ = "converted to " + profile_.id.name + " (.bak copies kept)";
+}
+
+void App::SwitchProfile(const std::string& ref)
+{
+    if (pendingConvert_)
+    {
+        pendingConvert_ = false;
+        PrepareConversion(ref);
+        return;
+    }
+    const auto file = folder_ / L"eterproto.json";
+    const auto before = ReadFile(file);
+    try
+    {
+        app::SetWorkspaceSchema(file, ref);
+    }
+    catch (const std::exception& error)
+    {
+        ShowError(std::string("Cannot switch the profile: ") + error.what());
+        return;
+    }
+    if (OpenFolder(std::filesystem::path(folder_)))
+        return;
+    // OpenFolder kept the session that was open and showed why; put the old file back to match it.
+    if (before)
+        WriteFile(file, *before);
+    else
+    {
+        std::error_code ignored;
+        std::filesystem::remove(file, ignored);
+    }
+}
+
+void App::RequestSave(std::vector<std::size_t> tabs, bool normalized)
+{
+    saveQueue_.clear();
+    for (const auto index : tabs)
+        if (normalized || DirtyCount(tabs_[index]) > 0 || tabs_[index].source->PendingWrite())
+            saveQueue_.push_back(index);
+    saveOptions_ = {};
+    saveOptions_.normalized = normalized;
+    // Problems this session introduced (values that don't fit the server field) get one confirmation.
+    std::size_t count = 0;
+    std::string list;
+    for (const auto index : saveQueue_)
+    {
+        auto& tab = tabs_[index];
+        UpdateIssues(tab);
+        for (const auto& issue : tab.issues)
+        {
+            if (!issue.live || issue.warning)
+                continue;
+            if (++count <= 10)
+                list += tab.proto->name + " " + (tab.proto->key != kNoColumn ? tab.Table().FormatCell(issue.row, tab.proto->key) : std::string()) + " " + issue.columnName + ": "
+                    + issue.message + "\n";
+        }
+    }
+    if (count > 0)
+    {
+        modalText_ = std::to_string(count) + (count == 1 ? " edited cell has a problem" : " edited cells have problems") + ":\n\n" + list + (count > 10 ? "...\n" : "")
+            + "\nThe server may read these values differently. Save anyway?";
+        modal_ = "Save anyway?";
+        return;
+    }
+    RunSaves();
+}
+
+void App::RunSaves()
+{
+    std::string message;
+    while (!saveQueue_.empty())
+    {
+        auto& tab = tabs_[saveQueue_.front()];
+        try
+        {
+            const auto result = tab.source->Save(saveOptions_);
+            for (std::size_t i = 0; i < result.written.size(); ++i)
+            {
+                message += (message.empty() ? "saved " : ", ") + PathToUtf8(result.written[i].filename());
+                if (i < result.backups.size())
+                    message += " (backup " + PathToUtf8(result.backups[i].filename()) + ")";
+            }
+            if (result.written.empty())
+                message += (message.empty() ? "" : ", ") + PathToUtf8(tab.source->TextFile().filename()) + " unchanged";
+        }
+        catch (const app::ChangedOnDiskError& error)
+        {
+            saveMessage_ = message;
+            modalText_ = std::string(error.what()) + ".\n\nOverwrite it with this session's version? (A .bak copy of the file on disk is kept.)";
+            modal_ = "Changed on disk";
+            return;
+        }
+        catch (const std::exception& error)
+        {
+            saveQueue_.clear();
+            after_ = After::None;
+            ShowError("Saving " + PathToUtf8(tab.source->TextFile().filename()) + " failed:\n" + error.what());
+            return;
+        }
+        saveQueue_.erase(saveQueue_.begin());
+    }
+    saveOptions_.force = false;
+    saveMessage_ = message;
+    if (after_ != After::None && !AnyDirty())
+        Continue();
+}
+
+std::string App::Display(const ProtoTab& tab, std::size_t row, std::size_t column) const
+{
+    const auto& table = tab.Table();
+    if (column >= tab.proto->columns.size())
+    {
+        if (!IsFallback(tab, row, column))
+            return app::DecodeToUtf8(table.At(row)[column].text, CodepageOf(tab, column));
+        const auto [text, from] = tab.source->Fallback(row, column - tab.proto->columns.size());
+        return app::DecodeToUtf8(text, from == app::NameFrom::Korean ? codepages_.text : codepages_.locale);
+    }
+    const auto& c = tab.proto->columns[column];
+    if (c.kind == Kind::Text || c.kind == Kind::LocaleName)
+        return app::DecodeToUtf8(table.At(row)[column].text, codepages_.For(c.kind));
+    return table.FormatCell(row, column);
+}
+
+const Column& App::ColumnOf(const ProtoTab& tab, std::size_t column) const
+{
+    const auto& proto = *tab.proto;
+    return proto.columns[column < proto.columns.size() ? column : proto.locale];
+}
+
+std::string App::ColumnName(const ProtoTab& tab, std::size_t column) const
+{
+    const auto& proto = *tab.proto;
+    if (column < proto.columns.size())
+        return proto.columns[column].Name();
+    return proto.columns[proto.locale].Name() + " " + tab.source->Countries()[column - proto.columns.size()];
+}
+
+bool App::IsFallback(const ProtoTab& tab, std::size_t row, std::size_t column) const
+{
+    return column >= tab.proto->columns.size() && tab.Table().At(row)[column].extra == 0;
+}
+
+unsigned App::CodepageOf(const ProtoTab& tab, std::size_t column) const
+{
+    if (column >= tab.proto->columns.size())
+        return app::CountryCodepage(tab.source->Countries()[column - tab.proto->columns.size()], codepages_.locale);
+    return codepages_.For(tab.proto->columns[column].kind);
+}
+
+std::optional<std::string> App::EncodeCell(const ProtoTab& tab, std::size_t column, std::string_view utf8) const
+{
+    if (column >= tab.proto->columns.size())
+        return app::EncodeFromUtf8(utf8, CodepageOf(tab, column), tab.source->Countries()[column - tab.proto->columns.size()] == "ro");
+    return codepages_.Encode(utf8, tab.proto->columns[column].kind);
+}
+
+std::vector<std::size_t> App::ShownColumns(const ProtoTab& tab) const
+{
+    auto columns = DisplayColumns(*tab.proto);
+    const auto count = tab.source->Countries().size();
+    if (count == 0)
+        return columns;
+    if (allCountries_)
+    {
+        for (std::size_t i = 0; i < count; ++i)
+            columns.push_back(tab.source->CountryColumn(i));
+        return columns;
+    }
+    if (picked_ >= 0 && static_cast<std::size_t>(picked_) < count)
+        std::replace(columns.begin(), columns.end(), tab.proto->locale, tab.source->CountryColumn(static_cast<std::size_t>(picked_)));
+    return columns;
+}
+
+void App::ApplyColumns()
+{
+    for (auto& tab : tabs_)
+    {
+        tab.columns = ShownColumns(tab);
+        tab.groups.clear();
+        tab.sortColumn = -1;
+        tab.filterDirty = true;
+    }
+}
+
+void App::PickCountry(int index)
+{
+    picked_ = index >= 0 && static_cast<std::size_t>(index) < countries_.size() ? index : -1;
+    settings_.recentCountries[PathToUtf8(folder_)] = picked_ < 0 ? std::string() : countries_[static_cast<std::size_t>(picked_)];
+    settings_.Save();
+    ApplyColumns();
+}
+
+void App::ShowAllCountries(bool all)
+{
+    allCountries_ = all;
+    ApplyColumns();
+}
+
+namespace {
+
+ProtoTab MakeTab(const Proto& proto, app::TextSource source)
+{
+    ProtoTab tab;
+    tab.proto = &proto;
+    tab.source = std::make_unique<app::TextSource>(std::move(source));
+    tab.columns = DisplayColumns(proto);
+    // Quick filters for the rank and type enums, whatever the profile calls their columns.
+    for (const auto* const field : { "rank", "type" })
+        for (std::size_t column = 0; column < proto.columns.size(); ++column)
+            if (proto.columns[column].field == field && proto.columns[column].kind == Kind::Enum && proto.columns[column].InText())
+                tab.enumFilters.emplace_back(column, -1);
+    return tab;
+}
+
+// A proto's txt in dir: its own file (with the country columns), or a file named otherwise with the names file next to it.
+app::TextSource SourceFor(const Proto& proto, const std::filesystem::path& dir, const std::filesystem::path& file, const std::vector<std::string>& countries)
+{
+    if (!file.empty() && file.filename() != app::PathFromUtf8(proto.txtFile))
+        return app::TextSource::Open(proto, dir, app::NamesLayout{ app::NamesFileFor(file, proto), {}, file });
+    return countries.empty() || proto.locale == kNoColumn ? app::TextSource::Open(proto, dir) : app::TextSource::OpenCountries(proto, dir, countries);
+}
+
+std::vector<std::filesystem::path> g_drops;
+
+}
+
+void QueueDrop(std::filesystem::path path)
+{
+    g_drops.push_back(std::move(path));
+}
+
+bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::path& file)
+{
+    try
+    {
+        // The same layered eterproto.json files and profile lookup as eterproto-cli run in this folder.
+        const auto workspace = app::ResolveWorkspace(dir, dir, std::nullopt, std::nullopt);
+        app::LoadedProfile profile;
+        auto schema = std::make_unique<Schema>(app::LoadProfileSchema(workspace.ref, workspace.search, &profile));
+        std::error_code ignored;
+        std::vector<const Proto*> protos;
+        for (const auto& proto : schema->Protos())
+            protos.push_back(&proto);
+        // Country mode: a shared txt and country folders with names (or "countries" in eterproto.json).
+        std::vector<std::string> missingCountries;
+        const auto countries = app::GuiCountries(workspace.config, dir, protos, &missingCountries);
+        std::vector<ProtoTab> tabs;
+        if (!file.empty())
+        {
+            const auto* const proto = app::ProtoOfText(*schema, file, app::IdentifyProtoFile(file).proto);
+            if (!proto)
+                throw std::runtime_error(PathToUtf8(file.filename()) + " is not a txt of profile " + profile.id.name + " (its header is not one of the profile's)");
+            tabs.push_back(MakeTab(*proto, SourceFor(*proto, dir, file, countries)));
+        }
+        for (const auto& proto : schema->Protos())
+        {
+            if (!file.empty() || !std::filesystem::exists(dir / app::PathFromUtf8(proto.txtFile), ignored))
+                continue;
+            tabs.push_back(MakeTab(proto, SourceFor(proto, dir, {}, countries)));
+        }
+        if (tabs.empty())
+            throw std::runtime_error("no proto txt files of profile " + profile.id.name + " in " + PathToUtf8(dir));
+
+        massUpdate_.Reset();
+        ResetEditPanel();
+        schema_ = std::move(schema);
+        tabs_ = std::move(tabs);
+        active_ = 0;
+        folder_ = dir;
+        binary_ = false;
+        profile_ = std::move(profile);
+        search_ = workspace.search;
+        profiles_ = app::ListProfiles(search_);
+        codepages_ = app::Codepages{ 949, workspace.config.codepage, workspace.config.foldRomanian };
+        countries_ = countries;
+        allCountries_ = false;
+        picked_ = -1;
+        if (const auto remembered = settings_.recentCountries.find(PathToUtf8(dir)); remembered != settings_.recentCountries.end())
+            if (const auto found = std::find(countries_.begin(), countries_.end(), remembered->second); found != countries_.end())
+                picked_ = static_cast<int>(found - countries_.begin());
+        ApplyColumns();
+        for (auto& tab : tabs_)
+        {
+            CompileFilter(tab);
+            RefreshView(tab);
+        }
+        if (!missingCountries.empty())
+        {
+            std::string list;
+            for (const auto& country : missingCountries)
+                list += (list.empty() ? "" : ", ") + country;
+            saveMessage_ = "warning: \"countries\" in eterproto.json lists " + list + (missingCountries.size() == 1 ? ", which has" : ", which have") + " no folder here";
+        }
+        settings_.AddRecent(PathToUtf8(dir), profile_.id.name);
+        settings_.Save();
+        UpdateTitle();
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        ShowError("Cannot open " + PathToUtf8(dir) + ":\n" + error.what());
+        return false;
+    }
+}
+
+ProtoTab* App::TabOf(const std::string& proto)
+{
+    for (auto& tab : tabs_)
+        if (tab.proto->name == proto)
+            return &tab;
+    return nullptr;
+}
+
+void App::ShowTab(ProtoTab& tab)
+{
+    selectTab_ = static_cast<std::size_t>(&tab - tabs_.data());
+    CompileFilter(tab);
+    RefreshView(tab);
+    ApplyColumns();
+}
+
+void App::PutTab(ProtoTab tab)
+{
+    for (auto& open : tabs_)
+        if (open.proto->name == tab.proto->name)
+        {
+            massUpdate_.Reset();
+            ResetEditPanel();
+            open = std::move(tab);
+            ShowTab(open);
+            return;
+        }
+    tabs_.push_back(std::move(tab));
+    ShowTab(tabs_.back());
+}
+
+namespace {
+
+std::runtime_error NotProfileText(const std::filesystem::path& path, const std::string& profile)
+{
+    return std::runtime_error(PathToUtf8(path.filename()) + " is not a txt of profile " + profile + " (its header is not one of the profile's)");
+}
+
+}
+
+void App::OpenPath(const std::filesystem::path& path)
+{
+    const auto info = app::IdentifyProtoFile(path);
+    const auto dir = path.parent_path();
+    std::error_code ec;
+    const auto sameFolder = !folder_.empty() && std::filesystem::equivalent(dir, folder_, ec);
+    switch (info.kind)
+    {
+    case app::ProtoFileKind::Folder:
+        Request(After::Open, path);
+        return;
+    case app::ProtoFileKind::Text:
+        // A txt of the open folder joins it as a tab, or replaces its proto's tab once unsaved edits are dealt with;
+        // anything else opens that file by itself.
+        if (sameFolder && !binary_ && schema_)
+        {
+            const auto* const proto = app::ProtoOfText(*schema_, path, info.proto);
+            if (!proto)
+                throw NotProfileText(path, profile_.id.name);
+            if (const auto* const tab = TabOf(proto->name))
+            {
+                if (std::filesystem::equivalent(tab->source->TextFile(), path, ec))
+                    selectTab_ = static_cast<std::size_t>(tab - tabs_.data());
+                else
+                    Request(After::OpenText, path);
+                return;
+            }
+            PutTab(MakeTab(*proto, SourceFor(*proto, folder_, path, countries_)));
+            saveMessage_ = "opened " + PathToUtf8(path.filename());
+            return;
+        }
+        Request(After::OpenText, path);
+        return;
+    case app::ProtoFileKind::Binary:
+        // The other proto of the open binaries joins them without asking.
+        if (binary_ && sameFolder && !TabOf(info.proto))
+            OpenBinary(path);
+        else
+            Request(After::OpenBinary, path);
+        return;
+    case app::ProtoFileKind::Names:
+        ApplyNames(path, info.proto);
+        return;
+    default:
+        ShowError(PathToUtf8(path) + " is not a proto file (item_proto / mob_proto, their .txt or a names file).");
+    }
+}
+
+void App::OpenTextFile(const std::filesystem::path& path)
+{
+    std::error_code ec;
+    const auto dir = path.parent_path();
+    // A txt of the open folder replaces its proto's tab; anything else opens just that file, with its names file.
+    if (!binary_ && schema_ && !folder_.empty() && std::filesystem::equivalent(dir, folder_, ec))
+    {
+        const auto* const proto = app::ProtoOfText(*schema_, path, app::IdentifyProtoFile(path).proto);
+        if (!proto)
+            throw NotProfileText(path, profile_.id.name);
+        PutTab(MakeTab(*proto, SourceFor(*proto, folder_, path, countries_)));
+    }
+    else if (!OpenFolder(dir, path))
+        return;
+    saveMessage_ = "opened " + PathToUtf8(path.filename());
+}
+
+void App::OpenBinary(const std::filesystem::path& path)
+{
+    const auto info = app::IdentifyProtoFile(path);
+    const auto dir = path.parent_path();
+    const auto workspace = app::ResolveWorkspace(dir, dir, std::nullopt, std::nullopt);
+    std::error_code ec;
+    const auto sameFolder = binary_ && std::filesystem::equivalent(dir, folder_, ec);
+    // The folder's profile when it reads the file; with a binary of the same folder already open, that one's.
+    const auto preferred = sameFolder ? (profile_.id.builtin ? "builtin:" + profile_.id.name : PathToUtf8(profile_.id.file)) : workspace.ref;
+    const auto pick = app::PickBinaryProfile(path, info.proto, preferred, workspace.search);
+    if (!pick)
+        throw std::runtime_error("no profile reads " + PathToUtf8(path) + " (its record size is not one of theirs)");
+    app::LoadedProfile profile;
+    auto schema = std::make_unique<Schema>(app::LoadProfileSchema(pick->ref, workspace.search, &profile));
+    const auto& proto = schema->GetProto(info.proto);
+    Context ctx(true);
+    auto rows = app::LoadBinFile(proto, path, ctx);
+    const auto names = proto.locale != kNoColumn ? " and " + proto.namesFile : std::string();
+    auto message = "opened " + PathToUtf8(path.filename()) + " with profile " + profile.id.name + " (record size " + std::to_string(pick->stride)
+        + "); Save writes " + proto.txtFile + names + " in its folder";
+    if (!pick->note.empty())
+        message += " (eterproto.json there: " + pick->note + ")";
+
+    // Another binary of the same folder: a tab next to the others, with its own profile when it needs another one.
+    // One of a proto already open replaces that tab, since both would save to the same txt.
+    if (sameFolder)
+    {
+        std::shared_ptr<const Schema> own;
+        const Proto* tabProto = schema_->FindProto(info.proto);
+        if (profile.id.name != profile_.id.name || !tabProto)
+        {
+            tabProto = &proto;
+            own = std::move(schema);
+        }
+        auto tab = MakeTab(*tabProto, app::TextSource::FromBinary(*tabProto, dir, rows));
+        tab.schema = std::move(own);
+        tab.binary = path;
+        if (const auto* const open = TabOf(info.proto))
+            message += "; it replaces the tab of " + PathToUtf8((open->binary.empty() ? open->source->TextFile() : open->binary).filename());
+        PutTab(std::move(tab));
+        saveMessage_ = message;
+        return;
+    }
+    std::vector<ProtoTab> tabs;
+    tabs.push_back(MakeTab(proto, app::TextSource::FromBinary(proto, dir, rows)));
+    tabs.back().binary = path;
+    massUpdate_.Reset();
+    ResetEditPanel();
+    schema_ = std::move(schema);
+    tabs_ = std::move(tabs);
+    active_ = 0;
+    folder_ = dir;
+    binary_ = true;
+    profile_ = std::move(profile);
+    search_ = workspace.search;
+    profiles_ = app::ListProfiles(search_);
+    codepages_ = app::Codepages{ 949, workspace.config.codepage, workspace.config.foldRomanian };
+    countries_.clear();
+    allCountries_ = false;
+    picked_ = -1;
+    ApplyColumns();
+    for (auto& tab : tabs_)
+    {
+        CompileFilter(tab);
+        RefreshView(tab);
+    }
+    saveMessage_ = message;
+    UpdateTitle();
+}
+void App::ApplyNames(const std::filesystem::path& path, const std::string& proto)
+{
+    // A names file whose name doesn't say item or mob goes to the tab shown.
+    auto* const tab = proto.empty() ? ActiveTab() : TabOf(proto);
+    if (!tab)
+    {
+        ShowError("Open " + (proto.empty() ? std::string("item_proto or mob_proto") : proto + "_proto") + " first (its .txt or the packed file), then drop "
+            + PathToUtf8(path.filename()) + " on it.");
+        return;
+    }
+    // A names file inside one of the workspace's country folders fills that country; anything else the root names.
+    std::optional<std::size_t> country;
+    std::string code = PathToUtf8(path.parent_path().filename());
+    for (auto& c : code)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto& countries = tab->source->Countries();
+    if (const auto found = std::find(countries.begin(), countries.end(), code); found != countries.end())
+        country = static_cast<std::size_t>(found - countries.begin());
+    const auto count = tab->source->ReplaceNames(path, country);
+    selectTab_ = static_cast<std::size_t>(tab - tabs_.data());
+    saveMessage_ = std::to_string(count) + " names from " + PathToUtf8(path.filename())
+        + (country ? " into " + code + "; Save writes them into " + code + "/" + tab->proto->namesFile + " of this folder"
+                   : "; Save writes them to the names file of " + PathToUtf8(tab->source->TextFile().filename()));
+}
+
+void App::DrainDrops()
+{
+    // While the unsaved-changes prompt is up the drops wait for it: names dropped with a proto go to the new tab.
+    if (g_drops.empty() || after_ != After::None)
+        return;
+    // Proto files first, so a txt and its names file dropped together open in the right order.
+    auto drops = std::move(g_drops);
+    g_drops.clear();
+    std::stable_partition(drops.begin(), drops.end(), [](const std::filesystem::path& path) { return app::IdentifyProtoFile(path).kind != app::ProtoFileKind::Names; });
+    for (std::size_t i = 0; i < drops.size(); ++i)
+    {
+        if (after_ != After::None)
+        {
+            g_drops.insert(g_drops.begin(), drops.begin() + static_cast<std::ptrdiff_t>(i), drops.end());
+            return;
+        }
+        Guard([&] { OpenPath(drops[i]); });
+    }
+}
+
+void App::CompileFilter(ProtoTab& tab)
+{
+    tab.filterDirty = false;
+    const auto& proto = *tab.proto;
+    app::FilterBar bar;
+    bar.search = tab.search;
+    // With a country column shown, a text search also looks at the country's names: RefreshView matches it there.
+    tab.countrySearch.clear();
+    const std::string_view search = tab.search;
+    const auto textSearch = std::any_of(search.begin(), search.end(), [](char c) { return !std::isdigit(static_cast<unsigned char>(c)) && c != '-' && c != ' '; });
+    if (textSearch && std::any_of(tab.columns.begin(), tab.columns.end(), [&](std::size_t column) { return column >= proto.columns.size(); }))
+    {
+        for (const auto c : search)
+            tab.countrySearch += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        bar.search.clear();
+    }
+    const auto number = [](const char* text) -> std::optional<std::int64_t> { return ParseInteger(text); };
+    bar.vnumFrom = number(tab.vnumFrom);
+    bar.vnumTo = number(tab.vnumTo);
+    bar.levelFrom = number(tab.levelFrom);
+    bar.levelTo = number(tab.levelTo);
+    for (const auto& [column, index] : tab.enumFilters)
+        if (index >= 0)
+            bar.enums.emplace_back(column, static_cast<std::int64_t>(index) + proto.columns[column].style.base);
+    // The Where line is checked alone first, so an error points into what the user typed.
+    try
+    {
+        app::Filter(tab.where, tab.Table(), codepages_);
+    }
+    catch (const app::StatementError& error)
+    {
+        tab.filterError = "column " + std::to_string(error.Position()) + ": " + error.what();
+        return;
+    }
+    bar.where = tab.where;
+    try
+    {
+        const auto condition = app::FilterCondition(proto, bar);
+        tab.filter.emplace(condition, tab.Table(), codepages_);
+        tab.condition = condition;
+        tab.filterError.clear();
+    }
+    catch (const app::StatementError& error)
+    {
+        tab.filterError = error.what();
+        return;
+    }
+    tab.viewVersion = kNever;
+}
+
+void App::RefreshView(ProtoTab& tab)
+{
+    auto& table = tab.Table();
+    tab.viewVersion = table.Version();
+    tab.selected.resize(table.Size(), 0);
+    tab.view.clear();
+    try
+    {
+        for (std::size_t row = 0; row < table.Size(); ++row)
+        {
+            if (table.Deleted(row) || (tab.filter && !tab.filter->Match(table, row)))
+                continue;
+            if (tab.missingOnly && std::none_of(tab.columns.begin(), tab.columns.end(), [&](std::size_t column) { return IsFallback(tab, row, column); }))
+                continue;
+            if (!tab.countrySearch.empty())
+            {
+                const auto& proto = *tab.proto;
+                const auto contains = [&](std::size_t column) {
+                    auto text = Display(tab, row, column);
+                    for (auto& c : text)
+                        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    return text.find(tab.countrySearch) != std::string::npos;
+                };
+                const auto found = (proto.localeFallback != kNoColumn && contains(proto.localeFallback)) || contains(proto.locale)
+                    || std::any_of(tab.columns.begin(), tab.columns.end(), [&](std::size_t column) { return column >= proto.columns.size() && contains(column); });
+                if (!found)
+                    continue;
+            }
+            if (tab.changedOnly && !table.Added(row))
+            {
+                auto changed = false;
+                for (std::size_t column = 0; column < table.ColumnCount() && !changed; ++column)
+                    changed = table.Dirty(row, column);
+                if (!changed)
+                    continue;
+            }
+            tab.view.push_back(row);
+        }
+    }
+    catch (const app::StatementError& error)
+    {
+        tab.filterError = error.what();
+        tab.view.clear();
+    }
+    SortView(*this, tab);
+}
+
+std::size_t App::DirtyCount(ProtoTab& tab)
+{
+    if (tab.dirtyVersion != tab.Table().Version())
+    {
+        tab.dirtyCount = tab.Table().DirtyCount();
+        tab.dirtyVersion = tab.Table().Version();
+    }
+    return tab.dirtyCount;
+}
+
+void App::JumpTo(ProtoTab& tab, std::size_t row)
+{
+    if (row >= tab.Table().Size())
+        return;
+    if (std::find(tab.view.begin(), tab.view.end(), row) == tab.view.end())
+    {
+        // The row is filtered out: clear the filter so the jump lands somewhere visible.
+        tab.search[0] = tab.where[0] = tab.vnumFrom[0] = tab.vnumTo[0] = tab.levelFrom[0] = tab.levelTo[0] = 0;
+        for (auto& filter : tab.enumFilters)
+            filter.second = -1;
+        tab.changedOnly = false;
+        CompileFilter(tab);
+        RefreshView(tab);
+    }
+    std::fill(tab.selected.begin(), tab.selected.end(), 0);
+    tab.selected[row] = 1;
+    tab.current = row;
+    tab.anchor = row;
+    tab.scrollToCurrent = true;
+}
+
+void App::UpdateIssues(ProtoTab& tab)
+{
+    auto& table = tab.Table();
+    if (tab.issuesVersion == table.Version())
+        return;
+    tab.issuesVersion = table.Version();
+    tab.issues.clear();
+    tab.cellIssues.clear();
+    const auto& proto = *tab.proto;
+    const auto columnOf = [&proto](const std::string& name) {
+        for (std::size_t i = 0; i < proto.columns.size(); ++i)
+            if (proto.columns[i].Name() == name)
+                return i;
+        return kNoColumn;
+    };
+    for (const auto& issue : tab.source->Issues())
+    {
+        IssueLine line;
+        line.row = tab.source->IssueRow(issue);
+        line.column = columnOf(issue.column);
+        line.fileLine = tab.source->IssueLine(issue);
+        line.columnName = issue.column;
+        line.message = issue.message + (issue.token.empty() ? std::string() : " \"" + issue.token + "\"");
+        line.warning = issue.warning;
+        // An issue on a cell the user has since edited no longer describes it.
+        if (line.row != kNoColumn && (line.row >= table.Size() || table.Deleted(line.row) || (line.column != kNoColumn && table.Dirty(line.row, line.column))))
+            continue;
+        if (line.row != kNoColumn && line.column != kNoColumn && !line.warning)
+            tab.cellIssues[{ line.row, line.column }] = line.message;
+        tab.issues.push_back(std::move(line));
+    }
+    for (std::size_t row = 0; row < table.Size(); ++row)
+    {
+        if (table.Deleted(row))
+            continue;
+        const auto saved = table.Saved(row);
+        for (std::size_t column = 0; column < proto.columns.size(); ++column)
+        {
+            if (saved && !table.Dirty(row, column))
+                continue;
+            if (const auto problem = app::RangeIssue(proto, column, table.At(row)[column]))
+            {
+                IssueLine line;
+                line.row = row;
+                line.column = column;
+                line.columnName = proto.columns[column].Name();
+                line.message = *problem;
+                line.live = true;
+                tab.cellIssues[{ row, column }] = line.message;
+                tab.issues.push_back(std::move(line));
+            }
+        }
+    }
+}
+
+void App::UpdateTitle()
+{
+    const std::string version = ETERPROTO_VERSION;
+    const auto name = L"EterProto ReMIX GUI " + std::wstring(version.begin(), version.end());
+    std::wstring title = name;
+    if (!folder_.empty())
+    {
+        auto dirty = false;
+        for (auto& tab : tabs_)
+            dirty = dirty || DirtyCount(tab) > 0;
+        title = (dirty ? L"* " : L"") + name + L" - " + folder_.wstring() + L"  (profile: " + app::PathFromUtf8(profile_.id.name).wstring() + L")";
+    }
+    if (title != title_)
+    {
+        title_ = title;
+        SetWindowTextW(window_, title_.c_str());
+    }
+}
+
+void App::PickAndOpen()
+{
+    if (const auto folder = PickFolder(window_))
+        OpenFolder(*folder);
+}
+
+void App::CloseFiles()
+{
+    const auto closed = PathToUtf8(folder_);
+    massUpdate_.Reset();
+    ResetEditPanel();
+    tabs_.clear();   // before the schema their protos point into
+    schema_.reset();
+    active_ = 0;
+    selectTab_.reset();
+    folder_.clear();
+    binary_ = false;
+    profile_ = {};
+    search_ = {};
+    profiles_.clear();
+    pendingProfile_.clear();
+    pendingConvert_ = false;
+    conversion_.reset();
+    codepages_ = {};
+    countries_.clear();
+    picked_ = -1;
+    allCountries_ = false;
+    showIssues = false;
+    showMassUpdate = false;
+    saveMessage_ = "closed " + closed;
+    UpdateTitle();
+}
+
+void App::DrawMenu()
+{
+    if (!ImGui::BeginMenuBar())
+        return;
+    if (ImGui::BeginMenu("File"))
+    {
+        if (ImGui::MenuItem("Open file..."))
+            Guard([&] {
+                if (const auto file = PickFile(window_, L"Open item_proto / mob_proto (packed), their .txt or a names file"))
+                    OpenPath(*file);
+            });
+        if (ImGui::MenuItem("Open folder...", "Ctrl+O"))
+            Guard([&] { Request(After::Pick); });
+        if (ImGui::BeginMenu("Recent", !settings_.recent.empty()))
+        {
+            for (const auto& recent : std::vector<std::string>(settings_.recent))
+            {
+                std::error_code ec;
+                const auto missing = !std::filesystem::is_directory(app::PathFromUtf8(recent), ec);
+                const auto profile = settings_.recentProfiles.find(recent);
+                const auto shortcut = missing ? std::string("(missing)") : profile != settings_.recentProfiles.end() ? profile->second : std::string();
+                if (ImGui::MenuItem(recent.c_str(), shortcut.c_str(), false, !missing))
+                    Guard([&] { Request(After::Open, app::PathFromUtf8(recent)); });
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::MenuItem("Unpack client locales..."))
+            Guard([&] { Request(After::Import); });
+        if (ImGui::MenuItem("Reload", nullptr, false, !folder_.empty()))
+            Guard([&] { Request(After::Reload); });
+        // At the end of the frame, like Save, so a field still being typed in counts as an unsaved change.
+        if (ImGui::MenuItem("Close", nullptr, false, !folder_.empty()))
+            closeFilesAfterFrame_ = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Save", "Ctrl+S", false, ActiveTab() != nullptr))
+            saveAfterFrame_ = std::vector<std::size_t>{ active_ };
+        if (ImGui::MenuItem("Save all", "Ctrl+Shift+S", false, !tabs_.empty()))
+            Guard([&] {
+                std::vector<std::size_t> all;
+                for (std::size_t i = 0; i < tabs_.size(); ++i)
+                    all.push_back(i);
+                RequestSave(all, false);
+            });
+        if (ImGui::MenuItem("Save normalized...", nullptr, false, ActiveTab() != nullptr))
+        {
+            modalText_ = "This rewrites the whole " + PathToUtf8(ActiveTab()->source->TextFile().filename()) + " in the kit's canonical form (CRLF, header from the schema, every row re-spelled), "
+                "so a diff will show every line. Comment lines and rows skipped for a bad vnum are dropped. A .bak copy is kept. Continue?";
+            modal_ = "Save normalized?";
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Exit"))
+            PostMessageW(window_, WM_CLOSE, 0, 0);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit"))
+    {
+        auto* const tab = ActiveTab();
+        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, tab && tab->Table().UndoDepth() > 0))
+            tab->Table().Undo();
+        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, tab != nullptr))
+            tab->Table().Redo();
+        ImGui::Separator();
+        ImGui::MenuItem("Find", "Ctrl+F", false, false);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View"))
+    {
+        ImGui::MenuItem("Issues", nullptr, &showIssues, !tabs_.empty());
+        if (ImGui::MenuItem("Edit panel", "Ctrl+E", EditPanelShown()))
+            ShowEditPanel(!EditPanelShown());
+        auto all = allCountries_;
+        if (ImGui::MenuItem("All countries", nullptr, &all, !countries_.empty()))
+            ShowAllCountries(all);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Tools"))
+    {
+        ImGui::MenuItem("Mass update", "Ctrl+M", &showMassUpdate, !tabs_.empty());
+        if (ImGui::MenuItem("Pack all countries", nullptr, false, !countries_.empty()))
+            Guard([&] { Request(After::PackCountries); });
+        ImGui::EndMenu();
+    }
+    if (!tabs_.empty())
+        DrawProfileAndCodepage();
+    ImGui::EndMenuBar();
+}
+
+void App::ShowEditPanel(bool show)
+{
+    if (settings_.editPanel == show)
+        return;
+    settings_.editPanel = show;
+    settings_.Save();
+}
+
+void App::PackCountries()
+{
+    // The same write settings as eterproto-cli pack in this folder.
+    const auto workspace = app::ResolveWorkspace(folder_, folder_, std::nullopt, std::nullopt);
+    std::vector<std::string> warnings;
+    const auto writes = app::WriteOptionsFor(*schema_, {}, std::nullopt, workspace.config, profile_.id.name, search_, &warnings);
+    std::vector<const Proto*> protos;
+    for (const auto& tab : tabs_)
+        protos.push_back(tab.proto);
+    const auto results = app::MultiPack(protos, countries_, app::CountryRunOptions{ folder_, folder_, false, writes });
+
+    constexpr std::size_t kShownLines = 30;
+    std::vector<std::string> lines;
+    for (const auto& warning : warnings)
+        lines.push_back("warning: " + warning);
+    std::size_t binaries = 0;
+    std::size_t backups = 0;
+    auto failed = false;
+    for (const auto& result : results)
+    {
+        for (const auto& line : result.report.lines)
+            lines.push_back(line);
+        binaries += result.report.written.size();
+        backups += result.report.backups.size();
+        failed = failed || result.exit != 0;
+    }
+    std::string text = failed ? "Packing stopped; see below.\n\n"
+                              : "Packed " + std::to_string(countries_.size()) + " countries: " + std::to_string(binaries) + " binaries, "
+            + std::to_string(backups) + " backups.\n\n";
+    for (std::size_t i = 0; i < lines.size() && i < kShownLines; ++i)
+        text += lines[i] + "\n";
+    if (lines.size() > kShownLines)
+        text += "... " + std::to_string(lines.size() - kShownLines) + " more lines\n";
+    modalText_ = std::move(text);
+    modal_ = "Pack all countries";
+    saveMessage_ = failed ? "pack all countries failed" : "packed " + std::to_string(countries_.size()) + " countries (" + std::to_string(backups) + " backups)";
+}
+
+void App::ImportLocales()
+{
+    const auto client = PickFolder(window_, L"Pick the client's locale folder (the one with de, it, ... in it)");
+    if (!client)
+        return;
+    const auto dest = PickFolder(window_, L"Pick the folder for the shared txt files and the country names");
+    if (!dest)
+        return;
+    // The profile picked here; with no folder open, the one the destination resolves to.
+    auto profile = profile_;
+    auto profileSearch = search_;
+    std::shared_ptr<Schema> schema;
+    if (schema_)
+        schema = std::make_shared<Schema>(app::LoadProfileSchema(profile_.id.builtin ? "builtin:" + profile_.id.name : PathToUtf8(profile_.id.file), search_, &profile));
+    else
+    {
+        const auto workspace = app::ResolveWorkspace(*dest, *dest, std::nullopt, std::nullopt);
+        schema = std::make_shared<Schema>(app::LoadProfileSchema(workspace.ref, workspace.search, &profile));
+        profileSearch = workspace.search;
+    }
+    std::vector<const Proto*> protos;
+    for (const auto& proto : schema->Protos())
+        if (proto.binary)
+            protos.push_back(&proto);
+    auto countries = app::DetectCountries(*client, protos, app::CountryFiles::Binary);
+    if (countries.empty())
+        throw std::runtime_error("no country folders with " + profile.id.name + " binaries in " + PathToUtf8(*client));
+
+    // The destination must reopen with the profile the client is read with.
+    std::error_code ec;
+    const auto config = *dest / L"eterproto.json";
+    const auto hasConfig = std::filesystem::exists(config, ec);
+    if (hasConfig)
+    {
+        const auto workspace = app::ResolveWorkspace(*dest, *dest, std::nullopt, std::nullopt);
+        const auto there = app::ResolveProfile(workspace.ref, workspace.search);
+        const auto same = there.builtin || profile.id.builtin ? there.builtin == profile.id.builtin && _stricmp(there.name.c_str(), profile.id.name.c_str()) == 0
+                                                              : std::filesystem::equivalent(there.file, profile.id.file, ec);
+        if (!same)
+            throw std::runtime_error("The destination uses profile " + there.name + "; pick " + there.name + " here or choose another folder.");
+    }
+    // How the destination's own eterproto.json must name the profile: a name only when that name finds it from there.
+    const auto search = app::ResolveWorkspace(*dest, *dest, std::nullopt, std::nullopt).search;
+
+    app::UnpackOptions options;
+    options.in = *client;
+    options.out = *dest;
+    options.dryRun = true;
+    const auto preview = app::MultiUnpack(protos, countries, options);
+    constexpr std::size_t kShownLines = 30;
+    std::vector<std::string> lines;
+    for (const auto& result : preview)
+        for (const auto& line : result.report.lines)
+            lines.push_back(line);
+    std::string text = "Read " + std::to_string(countries.size()) + " countries from " + PathToUtf8(*client) + " with profile " + profile.id.name
+        + ". Convert writes the shared txt files and a names file per country to " + PathToUtf8(*dest) + " (files there keep a .bak copy)"
+        + (hasConfig ? "" : ", and an eterproto.json naming the profile") + ".\n\n";
+    for (std::size_t i = 0; i < lines.size() && i < kShownLines; ++i)
+        text += lines[i] + "\n";
+    if (lines.size() > kShownLines)
+        text += "... " + std::to_string(lines.size() - kShownLines) + " more lines\n";
+    import_ = Import{ *client, *dest, std::move(countries), app::ProfileReference(profile.id, search, *dest), !hasConfig, std::move(schema) };
+    modalText_ = std::move(text);
+    modal_ = "Unpack client locales";
+}
+
+void App::RunImport()
+{
+    const auto import = std::move(*import_);
+    import_.reset();
+    std::vector<const Proto*> protos;
+    for (const auto& proto : import.schema->Protos())
+        if (proto.binary)
+            protos.push_back(&proto);
+    app::UnpackOptions options;
+    options.in = import.client;
+    options.out = import.dest;
+    const auto results = app::MultiUnpack(protos, import.countries, options);
+    for (const auto& result : results)
+        if (result.exit != 0)
+        {
+            std::string lines;
+            for (const auto& line : result.report.lines)
+                lines += line + "\n";
+            throw std::runtime_error("Unpacking stopped:\n" + lines);
+        }
+    if (import.writeConfig)
+        app::SetWorkspaceSchema(import.dest / L"eterproto.json", import.ref);
+    if (OpenFolder(import.dest))
+        saveMessage_ = "unpacked " + std::to_string(import.countries.size()) + " countries into " + PathToUtf8(import.dest);
+}
+
+void App::DrawCountryPicker()
+{
+    const auto font = ImGui::GetFontSize();
+    ImGui::TextDisabled("Country");
+    ImGui::SetNextItemWidth(font * 5.0f);
+    const auto preview = picked_ < 0 ? std::string("(root)") : countries_[static_cast<std::size_t>(picked_)];
+    if (ImGui::BeginCombo("##country", preview.c_str(), ImGuiComboFlags_HeightLarge))
+    {
+        if (ImGui::Selectable("(root)", picked_ < 0))
+            PickCountry(-1);
+        for (std::size_t i = 0; i < countries_.size(); ++i)
+            if (ImGui::Selectable(countries_[i].c_str(), picked_ == static_cast<int>(i)))
+                PickCountry(static_cast<int>(i));
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Whose names LOCALE_NAME shows and edits: (root) is %s, a country is <country>\\%s.\nGreyed names come from the root names (or the Korean name).",
+            tabs_.front().proto->namesFile.c_str(), tabs_.front().proto->namesFile.c_str());
+}
+
+void App::DrawProfileAndCodepage()
+{
+    struct CodepageChoice
+    {
+        unsigned codepage;
+        bool foldRomanian;
+        const char* preview;
+        const char* label;
+    };
+    static constexpr CodepageChoice kCodepages[] = { { 949, false, "949", "949 (Korean)" }, { 1250, false, "1250", "1250 (cz hu pl)" },
+        { 1250, true, "1250 ro", "1250 ro (writes \xC8\x99 \xC8\x9B as \xC5\x9F \xC5\xA3)" }, { 1251, false, "1251", "1251 (ru)" },
+        { 1252, false, "1252", "1252 (de dk en es fr it nl pt)" }, { 1253, false, "1253", "1253 (gr)" }, { 1254, false, "1254", "1254 (tr)" },
+        { 1256, false, "1256", "1256 (ae)" }, { 65001, false, "65001", "65001 (UTF-8)" } };
+
+    const auto font = ImGui::GetFontSize();
+    const auto spacing = ImGui::GetStyle().ItemSpacing.x;
+    const char* const profileLabel = "Profile";
+    const char* const codepageLabel = "LOCALE_NAME code page";
+    const auto profileWidth = font * 11.0f;
+    const auto codepageWidth = font * 5.5f;
+    const char* const countryLabel = "Country";
+    const auto countryWidth = countries_.empty() ? 0.0f : ImGui::CalcTextSize(countryLabel).x + font * 5.0f + spacing * 4;
+    ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::CalcTextSize(profileLabel).x - profileWidth - ImGui::CalcTextSize(codepageLabel).x - codepageWidth
+        - spacing * 6 - font * 1.5f - countryWidth);
+
+    if (!countries_.empty())
+    {
+        DrawCountryPicker();
+        ImGui::SameLine(0, spacing * 3);
+    }
+
+    ImGui::TextDisabled("%s", profileLabel);
+    ImGui::SetNextItemWidth(profileWidth);
+    // Each profile with the sizes of the structs it writes in a second column ("item r207, mob r292").
+    auto nameWidth = 0.0f;
+    auto structsWidth = 0.0f;
+    for (const auto& listing : profiles_)
+        if (!listing.shadowed)
+        {
+            nameWidth = std::max(nameWidth, ImGui::CalcTextSize(app::ProfileDisplayName(listing).c_str()).x);
+            structsWidth = std::max(structsWidth, ImGui::CalcTextSize(listing.structs.c_str()).x);
+        }
+    ImGui::SetNextWindowSizeConstraints(ImVec2(std::max(font * 16, nameWidth + structsWidth + font * 3), 0), ImVec2(FLT_MAX, FLT_MAX));
+    if (ImGui::BeginCombo("##profile", profile_.id.name.c_str()))
+    {
+        for (const auto& listing : std::vector<app::ProfileListing>(profiles_))
+        {
+            if (listing.shadowed)
+                continue;
+            const auto current = listing.id.builtin == profile_.id.builtin && listing.id.name == profile_.id.name;
+            const auto x = ImGui::GetCursorPosX();
+            if (ImGui::Selectable(app::ProfileDisplayName(listing).c_str(), current) && !current)
+                Guard([&] { RequestProfile(listing); });
+            const auto hovered = ImGui::IsItemHovered();
+            if (!listing.structs.empty())
+            {
+                ImGui::SameLine(x + nameWidth + font * 1.5f);
+                ImGui::TextDisabled("%s", listing.structs.c_str());
+            }
+            if (hovered && !listing.description.empty())
+                ImGui::SetTooltip("%s\n%s", listing.description.c_str(), listing.id.builtin ? "built-in" : PathToUtf8(listing.id.file).c_str());
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The proto structures this folder uses. Picking another one writes \"schema\" into\n%s and reloads.",
+            PathToUtf8(folder_ / L"eterproto.json").c_str());
+
+    ImGui::SameLine(0, spacing * 3);
+    ImGui::TextDisabled("%s", codepageLabel);
+    ImGui::SetNextItemWidth(codepageWidth);
+    const char* preview = "";
+    for (const auto& choice : kCodepages)
+        if (choice.codepage == codepages_.locale && choice.foldRomanian == codepages_.foldRomanian)
+            preview = choice.preview;
+    ImGui::SetNextWindowSizeConstraints(ImVec2(font * 15, 0), ImVec2(FLT_MAX, FLT_MAX));
+    if (ImGui::BeginCombo("##codepage", *preview ? preview : std::to_string(codepages_.locale).c_str()))
+    {
+        for (const auto& choice : kCodepages)
+        {
+            if (ImGui::Selectable(choice.label, codepages_.locale == choice.codepage && codepages_.foldRomanian == choice.foldRomanian))
+            {
+                codepages_.locale = choice.codepage;
+                codepages_.foldRomanian = choice.foldRomanian;
+                for (auto& tab : tabs_)
+                    tab.filterDirty = true;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("How LOCALE_NAME bytes are shown and written, for this session.\nThe default comes from \"codepage\" in eterproto.json (a number or a country: de, ro, ...).");
+}
+
+void App::DrawStatus()
+{
+    if (tabs_.empty())
+    {
+        ImGui::TextDisabled("File > Open folder... (Ctrl+O) opens a folder with item_proto.txt / mob_proto.txt");
+        return;
+    }
+    const auto* const tab = ActiveTab();
+    std::string files;
+    for (const auto& each : tabs_)
+        files += (files.empty() ? "" : ", ") + PathToUtf8(each.source->TextFile().filename());
+    ImGui::TextUnformatted((files + " loaded").c_str());
+    if (!tab)
+        return;
+    ImGui::SameLine(0, 30);
+    const auto dirty = DirtyCount(*const_cast<ProtoTab*>(tab));
+    if (dirty)
+        ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.4f, 1.0f), "%zu cells changed (unsaved)", dirty);
+    else
+        ImGui::TextDisabled("no unsaved changes");
+    std::size_t errors = 0;
+    std::size_t warnings = 0;
+    for (const auto& issue : tab->issues)
+        ++(issue.warning ? warnings : errors);
+    ImGui::SameLine(0, 30);
+    const auto label = "check: " + std::to_string(errors) + " errors, " + std::to_string(warnings) + " warnings";
+    if (errors)
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.45f, 1.0f));
+    if (ImGui::Selectable(label.c_str(), showIssues, ImGuiSelectableFlags_None, ImGui::CalcTextSize(label.c_str())))
+        showIssues = !showIssues;
+    if (errors)
+        ImGui::PopStyleColor();
+    ImGui::SameLine(0, 30);
+    ImGui::Text("%zu / %zu rows", tab->view.size(), tab->Table().LiveCount());
+    ImGui::SameLine(0, 30);
+    ImGui::Text("undo: %zu", tab->Table().UndoDepth());
+    if (!saveMessage_.empty())
+    {
+        ImGui::SameLine(0, 30);
+        ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "%s", saveMessage_.c_str());
+    }
+}
+
+void App::DrawModals()
+{
+    if (openError_)
+    {
+        ImGui::OpenPopup("Error");
+        openError_ = false;
+    }
+    if (!modal_.empty())
+    {
+        ImGui::OpenPopup(modal_.c_str());
+        modal_.clear();
+    }
+    const auto text = [&] {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 45);
+        ImGui::TextUnformatted(modalText_.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+    };
+    const ImVec2 button(ImGui::GetFontSize() * 8, 0);
+    if (ImGui::BeginPopupModal("Unsaved changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        std::string list;
+        for (auto& tab : tabs_)
+            if (const auto count = DirtyCount(tab))
+                list += PathToUtf8(tab.source->TextFile().filename()) + ": " + std::to_string(count) + " changes\n";
+        ImGui::TextUnformatted(("Unsaved changes:\n" + list).c_str());
+        if (ImGui::Button("Save", button))
+        {
+            ImGui::CloseCurrentPopup();
+            std::vector<std::size_t> all;
+            for (std::size_t i = 0; i < tabs_.size(); ++i)
+                all.push_back(i);
+            Guard([&] { RequestSave(all, false); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Discard", button))
+        {
+            ImGui::CloseCurrentPopup();
+            Guard([&] { Continue(); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            after_ = After::None;
+            g_drops.clear();   // the rest of a drop that was waiting for this answer
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Save anyway?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if (ImGui::Button("Save anyway", button))
+        {
+            ImGui::CloseCurrentPopup();
+            Guard([&] { RunSaves(); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            saveQueue_.clear();
+            after_ = After::None;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Changed on disk", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if (ImGui::Button("Overwrite", button))
+        {
+            ImGui::CloseCurrentPopup();
+            saveOptions_.force = true;
+            Guard([&] { RunSaves(); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            saveQueue_.clear();
+            after_ = After::None;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Convert txt files", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if (ImGui::Button("Convert", button) && conversion_)
+        {
+            ImGui::CloseCurrentPopup();
+            Guard([&] { Convert(); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            conversion_.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Save normalized?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if (ImGui::Button("Rewrite", button))
+        {
+            ImGui::CloseCurrentPopup();
+            Guard([&] { RequestSave({ active_ }, true); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Unpack client locales", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if ((ImGui::Button("Convert", button) || ImGui::IsKeyPressed(ImGuiKey_Enter)) && import_)
+        {
+            ImGui::CloseCurrentPopup();
+            Guard([&] { RunImport(); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            import_.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Pack all countries", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        text();
+        if (ImGui::Button("OK", button) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::SetNextWindowSizeConstraints({ 360, 0 }, { 900, 700 });
+    if (ImGui::BeginPopupModal("Error", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 45);
+        ImGui::TextUnformatted(error_.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button("OK", { 120, 0 }) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            error_.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void App::Frame()
+{
+    const auto* const viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+    constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar
+        | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::Begin("main", nullptr, flags);
+    ImGui::PopStyleVar();
+
+    DrainDrops();
+    DrawMenu();
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O))
+        Guard([&] { Request(After::Pick); });
+    // Saving waits for the end of the frame so a field still being typed in commits first.
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S) && ActiveTab())
+    {
+        ImGui::ClearActiveID();
+        saveAfterFrame_ = std::vector<std::size_t>{ active_ };
+    }
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S) && !tabs_.empty())
+    {
+        ImGui::ClearActiveID();
+        saveAfterFrame_ = std::vector<std::size_t>{};
+        for (std::size_t i = 0; i < tabs_.size(); ++i)
+            saveAfterFrame_->push_back(i);
+    }
+    if (!tabs_.empty() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_PageDown))
+        selectTab_ = (active_ + 1) % tabs_.size();
+    if (!tabs_.empty() && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_PageUp))
+        selectTab_ = (active_ + tabs_.size() - 1) % tabs_.size();
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_E))
+        ShowEditPanel(!EditPanelShown());
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_M) && !tabs_.empty())
+        showMassUpdate = !showMassUpdate;
+    if (auto* const tab = ActiveTab(); tab && !ImGui::GetIO().WantTextInput)
+    {
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z))
+            tab->Table().Undo();
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
+            tab->Table().Redo();
+    }
+
+    const auto statusHeight = ImGui::GetFrameHeightWithSpacing();
+    if (!tabs_.empty() && ImGui::BeginTabBar("protos"))
+    {
+        for (std::size_t i = 0; i < tabs_.size(); ++i)
+        {
+            auto& tab = tabs_[i];
+            const auto label = tab.proto->name + "_proto  (" + std::to_string(tab.view.size()) + ")###" + tab.proto->name;
+            const auto tabFlags = selectTab_ == i ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+            if (ImGui::BeginTabItem(label.c_str(), nullptr, tabFlags))
+            {
+                active_ = i;
+                DirtyCount(tab);
+                UpdateIssues(tab);
+                DrawFilterBar(*this, tab);
+                if (tab.filterDirty)
+                    CompileFilter(tab);
+                if (tab.viewVersion != tab.Table().Version())
+                    RefreshView(tab);
+                const auto panelWidth = EditPanelShown() ? ImGui::GetFontSize() * 30 + ImGui::GetStyle().ItemSpacing.x : 0.0f;
+                ImGui::BeginChild("grid", { -panelWidth, -statusHeight });
+                DrawGrid(*this, tab);
+                ImGui::EndChild();
+                if (EditPanelShown())
+                {
+                    ImGui::SameLine();
+                    ImGui::BeginChild("edit", { 0, -statusHeight }, ImGuiChildFlags_Borders);
+                    DrawEditPanel(*this, tab);
+                    ImGui::EndChild();
+                }
+                ImGui::EndTabItem();
+            }
+        }
+        ImGui::EndTabBar();
+        selectTab_.reset();
+    }
+    else
+        ImGui::Dummy({ 0, ImGui::GetContentRegionAvail().y - statusHeight });
+
+    ImGui::Separator();
+    DrawStatus();
+    DrawModals();
+    ImGui::End();
+    if (showIssues)
+        if (auto* const tab = ActiveTab())
+            DrawIssues(*this, *tab, showIssues);
+    if (showMassUpdate)
+        massUpdate_.Draw(*this, showMassUpdate);
+
+    FlushEditPanel(*this);
+    if (saveAfterFrame_)
+    {
+        auto tabs = std::move(*saveAfterFrame_);
+        saveAfterFrame_.reset();
+        Guard([&] { RequestSave(std::move(tabs), false); });
+    }
+    if (closeFilesAfterFrame_)
+    {
+        closeFilesAfterFrame_ = false;
+        Guard([&] { Request(After::CloseFiles); });
+    }
+    if (closeAfterFrame_)
+    {
+        closeAfterFrame_ = false;
+        PostMessageW(window_, WM_CLOSE, 0, 0);
+    }
+    UpdateTitle();
+}
+
+}
