@@ -38,6 +38,8 @@ std::vector<std::size_t> TextIndexes(const Proto& proto)
     return indexes;
 }
 
+}
+
 Unknown UnknownTokens(const Column& column, const Row& row, std::string_view text)
 {
     switch (column.kind)
@@ -61,6 +63,8 @@ Unknown UnknownTokens(const Column& column, const Row& row, std::string_view tex
         return {};
     }
 }
+
+namespace {
 
 std::filesystem::path NewBackupPath(const std::filesystem::path& path)
 {

@@ -1,6 +1,7 @@
 #include "CellEdit.h"
 
 #include "App.h"
+#include "TextSource.h"
 
 #include <eterproto/TextRow.h>
 
@@ -24,11 +25,21 @@ std::optional<std::string> WriteCellText(App& app, ProtoTab& tab, std::size_t ro
     {
         Context ctx;
         ReadCell(c, table.At(row), value, text, ctx);
-        if (!ctx.Issues().empty())
+        // Tokens the schema doesn't define are kept like the txt loader keeps them (the grid shows them red); only a
+        // value that can't be stored at all is refused.
+        auto unknown = app::UnknownTokens(c, table.At(row), text);
+        if (!ctx.Issues().empty() && unknown.empty())
         {
             const auto& issue = ctx.Issues().front();
             return issue.message + (issue.token.empty() ? std::string() : " \"" + issue.token + "\"") + "; not saved";
         }
+        table.Begin();
+        table.Set(row, column, std::move(value));
+        // Flags: the typed text replaces the unknown names too.
+        if (!unknown.empty() || c.kind == Kind::Flags)
+            table.SetUnknown(row, column, std::move(unknown));
+        table.Commit();
+        return std::nullopt;
     }
     table.Set(row, column, std::move(value));
     return std::nullopt;

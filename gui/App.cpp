@@ -1617,6 +1617,24 @@ void App::DrawStart()
     }
     ImGui::SetCursorPosY(bottom + font);
 
+    // The two ways to edit, said up front: the panel is off by default, so nobody has to find it in View.
+    ImGui::SetCursorPosX(left);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Edit cells");
+    ImGui::SameLine(0, gap);
+    if (ImGui::RadioButton("In the grid", !settings_.editPanel))
+        ShowEditPanel(false);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Like a database tool: double-click, Enter or type on a cell; types and flags have a list under the cell's arrow.");
+    ImGui::SameLine(0, gap);
+    if (ImGui::RadioButton("In the grid + edit panel", settings_.editPanel))
+        ShowEditPanel(true);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Also a panel on the right with every field of the current row, grouped, flags as chips.");
+    ImGui::SameLine(0, gap);
+    ImGui::TextDisabled("View > Edit panel (Ctrl+E) switches it later.");
+    ImGui::Dummy({ 0, font * 0.5f });
+
     ImGui::SetCursorPosX(left);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Recent");

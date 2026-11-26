@@ -1,7 +1,7 @@
 # GUI start screen, recent list, Tools > Pack / Export SQL and File > New workspace, run hidden through tools/gui-test.ps1
 # (no real input, focus or user settings).
 #   .\tools\gui-tests\start.ps1 [-Release] [-Keep]
-# Checks: the start screen's Open folder button opens a folder; after File > Close the folder is in the recent list and a
+# Checks: the start screen's edit choice turns the edit panel on; its Open folder button opens a folder; after File > Close the folder is in the recent list and a
 # click there opens it again; Tools > Pack writes item_proto / mob_proto and Tools > Export SQL the .sql files; Ctrl+N
 # makes a workspace of another profile (r207) with empty txt files, Insert adds a row, Save and Ctrl+P
 # write it. Coordinates are for the default 1400x860 window.
@@ -25,22 +25,26 @@ New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
 Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 
 # Start screen buttons at y 158: Open folder 357, Open file 585, New workspace 813, Unpack client locales 1041.
-# File > Close at 65 158; the first recent row at 600 290. Tools: Pack at 170 78, Export SQL at 170 98.
+# Edit cells: In the grid 326 249, In the grid + edit panel 424 249.
+# File > Close at 65 158; the first recent row at 600 328. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
+click 424 249
+frames 5
 pick {WORK}\ws
 click 357 158
 frames 30
+shot {WORK}\1-panel.png
 click 20 11
 frames 5
 click 65 158
 frames 10
 shot {WORK}\2-recent.png
-move 600 290
+move 600 328
 frames 3
-click 600 290
+click 600 328
 frames 30
 click 139 11
 frames 5

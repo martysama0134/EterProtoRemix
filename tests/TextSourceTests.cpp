@@ -151,6 +151,20 @@ TEST_CASE("An unknown enum token stays when other cells change")
     CHECK(source.RenderProto().find("102\tWolf\tELITE\tMEDIUM\tAGGR,COWARD\t2.5\n") != std::string::npos);
 }
 
+TEST_CASE("UnknownTokens lists what the schema doesn't define")
+{
+    using eterproto::app::Unknown;
+    using eterproto::app::UnknownTokens;
+    const auto row = Mob().MakeRow();
+    const auto& rank = Mob().columns[Col(Mob(), "RANK")];
+    const auto& ai = Mob().columns[Col(Mob(), "AI_FLAG")];
+    CHECK(UnknownTokens(rank, row, " ELITE ") == Unknown{ "ELITE" });
+    CHECK(UnknownTokens(rank, row, "S_PAWN").empty());
+    CHECK(UnknownTokens(ai, row, "AGGR,FALL,JUMP") == Unknown{ "FALL", "JUMP" });
+    CHECK(UnknownTokens(ai, row, "AGGR").empty());
+    CHECK(UnknownTokens(Mob().columns[Col(Mob(), "DAM_MULTIPLY")], row, "abc").empty());
+}
+
 TEST_CASE("Duplicate vnums stay separate rows")
 {
     const TempDir dir;

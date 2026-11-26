@@ -51,8 +51,9 @@ LOCALE_NAME text uses `"codepage"` from `eterproto.json` (default 1252): a numbe
 and profile as `eterproto-cli` run in that folder. You can also drop a folder on the exe or pass it as an argument.
 
 - **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales, with what each does,
-  and the recent folders and files with their profile. Click one to open it; its X removes it from the list (the
-  files stay), Clear recent empties it. File > Recent has the same list.
+  how to edit cells (in the grid, or in the grid + the edit panel), and the recent folders and files with their
+  profile. Click one to open it; its X removes it from the list (the files stay), Clear recent empties it. File >
+  Recent has the same list.
 - **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
   with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with Edit > New
   row (Insert). Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
@@ -89,18 +90,20 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
   puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens
   (`ITEM_WEAPON`, `ANTI_DROP | ANTI_SELL`) or picked from the list under the arrow of the selected cell (type in its
-  filter, Enter takes the first match; flags are ticked one by one). A value the column can't take turns the cell
-  red, says why and is not written.
+  filter, Enter takes the first match; flags are ticked one by one). A token the schema doesn't define (`FOO`, a flag
+  from another server) is written as typed and shown red. A value the column can't hold at all (letters in a number
+  column) turns the cell red, says why and is not written.
 - Edit > New row (Insert) adds a row with the next free vnum, Duplicate row (Ctrl+D) copies the selected one and
   Delete rows (Ctrl+Delete) deletes the selected rows; they are on a row's right-click menu too. Every change can be
   undone (Ctrl+Z / Ctrl+Y).
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
-  lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden.
+  lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
+  choice.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step.
   Its Examples list has ready statements (weapon and armour VALUE0-VALUE5, item level requirement, prices, mob EXP
   and gold); pick one, edit it, check the preview, Apply.
-- Tokens the schema doesn't know (a flag from another server, say) are shown as grey chips and kept as they are.
+- Tokens the schema doesn't know (a flag from another server, say) are shown red and kept as they are.
   Problems found while loading are listed under View > Issues; click one to jump to its row.
 - Ctrl+S saves the current tab, Ctrl+Shift+S saves all. Only edited cells are rewritten. The old file is kept as
   `<file>.bak-YYYYMMDD-HHMMSS`. If a file changed on disk since you opened it, you're asked before it is overwritten.

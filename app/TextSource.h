@@ -13,6 +13,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace eterproto::app {
@@ -22,6 +23,9 @@ class ChangedOnDiskError : public std::runtime_error
 public:
     using std::runtime_error::runtime_error;
 };
+
+// The tokens of a txt cell the schema doesn't define (see Unknown); empty for other kinds.
+Unknown UnknownTokens(const Column& column, const Row& row, std::string_view text);
 
 // <file>.bak-YYYYMMDD-HHMMSS, with -2, -3... when that name is taken.
 std::filesystem::path BackupPath(const std::filesystem::path& path);

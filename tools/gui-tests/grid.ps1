@@ -2,7 +2,7 @@
 #   .\tools\gui-tests\grid.ps1 [-Release] [-Keep]
 # Checks: an enum cell's arrow lists its tokens and the filter's Enter picks one; a double-click edits a text cell; a
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
-# token is refused and Escape puts the old value back; Insert adds a row and Ctrl+Delete deletes it.
+# token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -80,7 +80,7 @@ frames 5
 type FOO
 key enter
 frames 10
-shot {WORK}\3-refused.png
+shot {WORK}\3-unknown.png
 key escape
 frames 5
 key insert
@@ -112,7 +112,7 @@ Expect 'item 10 ITEM_TYPE' $rows['10'][2] 'ITEM_ARMOR'
 Expect 'item 12 ANTI_FLAG' $rows['12'][5] "ANTI_FEMALE | $($before['12'][5])"
 Expect 'item 13 GOLD' $rows['13'][9] '777'
 Expect 'item 13 SHOP_BUY_PRICE' $rows['13'][10] '888'
-Expect 'item 14 ITEM_TYPE' $rows['14'][2] $before['14'][2]
+Expect 'item 14 ITEM_TYPE' $rows['14'][2] 'FOO'
 Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
 

@@ -132,7 +132,7 @@ void EnumField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
     const auto preview = unknown ? unknown->front() + "  (not in the schema)" : app.Display(tab, row, column);
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (unknown)
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.6f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.43f, 0.43f, 1.0f));   // red like the grid
     const auto open = ImGui::BeginCombo(("##" + c.Name()).c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
     if (unknown)
         ImGui::PopStyleColor();
@@ -169,7 +169,12 @@ void SubTypeField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
     const auto value = table.At(row)[column].number;
     const auto preview = unknown ? unknown->front() + "  (not in the schema)" : app.Display(tab, row, column);
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (!ImGui::BeginCombo(("##" + c.Name()).c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge))
+    if (unknown)
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.43f, 0.43f, 1.0f));
+    const auto open = ImGui::BeginCombo(("##" + c.Name()).c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
+    if (unknown)
+        ImGui::PopStyleColor();
+    if (!open)
         return;
     for (std::size_t i = 0; i < group->Size(); ++i)
     {
