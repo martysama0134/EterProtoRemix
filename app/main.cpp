@@ -9,6 +9,7 @@
 #include "Migrate.h"
 #include "MultiCountry.h"
 #include "Profiles.h"
+#include "RunProto.h"
 #include "Workspace.h"
 #include "WriteSettings.h"
 #include "Skill.h"
@@ -42,12 +43,9 @@ using eterproto::app::Paths;
 using eterproto::app::Report;
 using eterproto::app::SqlConfig;
 using eterproto::app::SqlTransport;
-
-class UsageError : public std::runtime_error
-{
-public:
-    using std::runtime_error::runtime_error;
-};
+using eterproto::app::UsageError;
+using eterproto::app::ReportIssues;
+using eterproto::app::SourceName;
 
 // What the run resolved, for lint and --json.
 struct RunInfo
@@ -81,19 +79,6 @@ std::vector<const eterproto::Proto*> Targets(const eterproto::Schema& schema, co
     for (const auto& proto : schema.Protos())
         known += proto.name + ", ";
     throw UsageError("unknown proto \"" + target + "\" (schema has: " + known + "all)");
-}
-
-std::string SourceName(const Paths& paths, Format format)
-{
-    switch (format)
-    {
-    case Format::Text:
-        return eterproto::PathToUtf8(paths.Text().filename());
-    case Format::Sql:
-        return paths.proto->sqlTable + " (sql)";
-    default:
-        return eterproto::PathToUtf8(paths.Bin().filename());
-    }
 }
 
 // (txt columns, sql columns)
@@ -133,118 +118,6 @@ std::string LintReport(const eterproto::Schema& schema, const std::string& label
         text += '\n';
     }
     return text;
-}
-
-void ReportIssues(const eterproto::Context& ctx, std::size_t from, std::size_t to, const std::string& source, Report& report)
-{
-    for (auto i = from; i < to; ++i)
-    {
-        const auto& issue = ctx.Issues()[i];
-        report.Line(std::string(issue.warning ? "warning: " : "error: ") + eterproto::Describe(issue, source));
-        report.issues.push_back({ issue, source });
-    }
-}
-
-int Run(const eterproto::Proto& proto, const Options& options, const std::optional<SqlConfig>& sql, const std::filesystem::path& exeDir,
-    const eterproto::app::WriteOptions& write, Report& report)
-{
-    eterproto::Context ctx(options.lenient);
-    const Paths in{ options.in, &proto };
-    const Paths out{ options.out, &proto };
-    const auto sqlConfig = sql.value_or(SqlConfig{});
-    const auto transport = [&] {
-        if (!sql)
-            throw UsageError("SQL needs an \"sql\" section in eterproto.json (see eterproto.json.sample)");
-        return SqlTransport(*sql, exeDir);
-    };
-
-    auto source = SourceName(in, options.from.value_or(Format::Text));
-    std::size_t reported = 0;
-    try
-    {
-        if (options.command == Command::Diff)
-        {
-            const Paths right{ options.other, &proto };
-            const auto load = [&](const Paths& paths) {
-                return *options.from == Format::Text ? eterproto::app::LoadText(proto, paths, ctx, report) : eterproto::app::LoadBin(proto, paths, ctx, &report);
-            };
-            const auto differences = eterproto::app::Diff(proto, load(in), load(right), report);
-            report.Line(proto.name + ": " + std::to_string(differences) + " differences");
-            return differences == 0 ? 0 : 4;
-        }
-
-        std::vector<eterproto::Row> rows;
-        switch (*options.from)
-        {
-        case Format::Text:
-            rows = eterproto::app::LoadText(proto, in, ctx, report);
-            break;
-        case Format::Sql:
-            rows = eterproto::app::LoadSql(proto, transport(), sqlConfig, ctx);
-            break;
-        case Format::Bin:
-            rows = eterproto::app::LoadBin(proto, in, ctx, &report);
-            break;
-        }
-        // txt cells were checked against the tokens while parsing; binary and SQL values arrive as plain numbers.
-        if (options.command == Command::Check && *options.from != Format::Text)
-            eterproto::app::CheckRows(proto, rows, ctx);
-        // The same warnings and errors pack gives, so a clean check means a clean pack.
-        if (options.command == Command::Check && *options.from == Format::Text)
-            eterproto::app::CheckEncode(proto, rows, ctx);
-        eterproto::app::WarnDuplicateKeys(proto, rows, ctx);
-        if (rows.empty() && options.command == Command::Check)
-            ctx.Warn({}, "no rows");
-        else if (rows.empty() && !options.allowEmpty)
-        {
-            ctx.Fail({}, std::string(eterproto::app::kNoRowsRefused), true);
-            throw eterproto::ParseError(ctx.StopIssue());
-        }
-        report.rows = rows.size();
-        const auto loadIssues = ctx.Issues().size();
-        ReportIssues(ctx, 0, loadIssues, source, report);
-        reported = loadIssues;
-        source = SourceName(out, options.to.value_or(Format::Text));
-        const auto hasErrors = std::any_of(ctx.Issues().begin(), ctx.Issues().end(), [](const eterproto::Issue& issue) { return !issue.warning; });
-
-        if (options.command == Command::Check)
-        {
-            report.Line(proto.name + ": " + std::to_string(rows.size()) + " rows checked, " + std::to_string(loadIssues) + " issues");
-            return hasErrors ? 2 : 0;
-        }
-
-        switch (*options.to)
-        {
-        case Format::Text:
-            eterproto::app::SaveText(proto, rows, out, report);
-            break;
-        case Format::Bin:
-            eterproto::app::SaveBin(proto, rows, out, ctx, report, write);
-            break;
-        case Format::Sql:
-        {
-            std::optional<SqlTransport> applyWith;
-            if (options.apply)
-                applyWith.emplace(transport());
-            eterproto::app::SaveSql(proto, rows, sqlConfig, out, applyWith ? &*applyWith : nullptr, report);
-            break;
-        }
-        }
-        ReportIssues(ctx, loadIssues, ctx.Issues().size(), source, report);
-        if (!ctx.Issues().empty())
-            report.Line(proto.name + ": " + std::to_string(ctx.Issues().size()) + " issues");
-        return 0;
-    }
-    catch (const eterproto::ParseError& error)
-    {
-        // The issues recorded before the stop often explain it.
-        for (auto i = reported; i < ctx.Issues().size(); ++i)
-            if (&ctx.Issues()[i] != &ctx.StopIssue())
-                ReportIssues(ctx, i, i + 1, source, report);
-        report.Line("error: " + eterproto::Describe(error.Detail(), source));
-        report.issues.push_back({ error.Detail(), source });
-        return 2;
-    }
 }
 
 // For "all": a data (2) or IO (3) error must not be hidden by another proto's diff result (4).
@@ -1078,7 +951,7 @@ int wmain(int argc, wchar_t** argv)
             const auto write = writes.find(proto->name);
             if (!mode.note.empty() && runs.size() == 1 && options.json)
                 run.report.Line("note: " + mode.note);
-            run.exit = Run(*proto, options, config.sql, exeDir, write != writes.end() ? write->second : eterproto::app::WriteOptions{}, run.report);
+            run.exit = eterproto::app::RunProto(*proto, options, config.sql, exeDir, write != writes.end() ? write->second : eterproto::app::WriteOptions{}, run.report);
             code = WorseExit(code, run.exit);
         }
         if (options.json)
