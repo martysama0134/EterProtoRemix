@@ -44,7 +44,7 @@ Never drive the GUI with real mouse or keyboard. Use the hidden automation mode:
 `dclick`, `key`, `type`, `shot`, `pick` for the next folder/file dialog, `drop`, `close`...). Coordinates are for the
 default 1400x860 window; `tools/gui-tests/*.ps1` are the regression scenarios and the reference for menu coordinates.
 Adding a menu item shifts the items below it: update the coordinates in those scenarios.
-Run them after GUI changes: `start.ps1`, `files.ps1`, `profiles.ps1`, `countries.ps1`.
+Run them after GUI changes: `start.ps1`, `files.ps1`, `profiles.ps1`, `countries.ps1`, `grid.ps1`.
 
 ## Conventions
 

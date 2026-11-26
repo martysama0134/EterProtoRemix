@@ -2,7 +2,7 @@
 #   .\tools\gui-tests\files.ps1 [-Release] [-Keep]
 # Checks: packed item_proto / mob_proto dropped on the window open as tabs (whatever the file name) and Save writes their
 # txt and names files next to them; item_proto.txt dropped alone opens one tab and a names file dropped next updates its
-# names; File > Open file opens a file too; the edit panel hides with its X and comes back with Ctrl+E and a double-click;
+# names; File > Open file opens a file too; the edit panel (hidden at first) hides with its X and comes back with Ctrl+E;
 # File > Close asks about unsaved edits and leaves nothing open.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
@@ -100,18 +100,17 @@ exec cmd /c findstr /c:"Spada+0" "{WORK}\names\item_names.txt.bak-*" && exit 1 |
 close
 '@
 
-# Edit panel X at (1372, 127) when no row is picked.
+# Ctrl+E shows the edit panel; its X at (1372, 127) when no row is picked.
 Run-Steps 'panel' (Join-Path $work 'panel') @'
 frames 20
+key ctrl+e
+frames 10
 click 1372 127
 frames 10
 shot {WORK}\6-panel-hidden.png
-dclick 30 178
-frames 10
-shot {WORK}\7-panel-back.png
 key ctrl+e
 frames 10
-shot {WORK}\8-panel-ctrl-e.png
+shot {WORK}\7-panel-back.png
 close
 '@
 
@@ -178,6 +177,8 @@ close
 # the same folder opens by itself, so Save all writes only its files.
 Run-Steps 'close' $null @'
 frames 20
+key ctrl+e
+frames 5
 drop {WORK}\close\item_proto_x
 frames 30
 move 30 178

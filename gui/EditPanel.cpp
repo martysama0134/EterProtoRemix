@@ -1,6 +1,7 @@
 #include "EditPanel.h"
 
 #include "App.h"
+#include "CellEdit.h"
 
 #include <eterproto/TextRow.h>
 
@@ -73,35 +74,10 @@ void Copy(char* target, const std::string& text)
 
 void Commit(App& app, ProtoTab& tab, std::size_t row, std::size_t column, ImGuiID id, const std::string& text)
 {
-    const auto& c = app.ColumnOf(tab, column);
-    auto& table = tab.Table();
-    auto value = table.At(row)[column];
-    if (c.kind == Kind::Text || c.kind == Kind::LocaleName)
-    {
-        const auto bytes = app.EncodeCell(tab, column, text);
-        if (!bytes)
-        {
-            g_invalid = { id, text, "can't be written in code page " + std::to_string(app.CodepageOf(tab, column)) + "; not saved" };
-            return;
-        }
-        value.text = *bytes;
-        if (column >= tab.proto->columns.size())
-            value.extra = 1; // the country has its own name now, even when it is the fallback's text or empty
-    }
-    else
-    {
-        Context ctx;
-        ReadCell(c, table.At(row), value, text, ctx);
-        if (!ctx.Issues().empty())
-        {
-            const auto& issue = ctx.Issues().front();
-            g_invalid = { id, text, issue.message + (issue.token.empty() ? std::string() : " \"" + issue.token + "\"") + "; not saved" };
-            return;
-        }
-    }
-    if (g_invalid.id == id)
+    if (auto refused = WriteCellText(app, tab, row, column, text))
+        g_invalid = { id, text, std::move(*refused) };
+    else if (g_invalid.id == id)
         g_invalid = {};
-    table.Set(row, column, std::move(value));
 }
 
 void TextField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
@@ -269,16 +245,6 @@ void FlagsField(ProtoTab& tab, std::size_t row, std::size_t column)
     ImGui::PopStyleVar();
 }
 
-std::size_t NextKey(const ProtoTab& tab)
-{
-    const auto& table = tab.Table();
-    std::int64_t key = 0;
-    for (std::size_t row = 0; row < table.Size(); ++row)
-        if (!table.Deleted(row))
-            key = std::max(key, table.At(row)[tab.proto->key].number + table.At(row)[tab.proto->key].extra);
-    return static_cast<std::size_t>(key + 1);
-}
-
 }
 
 void FlushEditPanel(App& app)
@@ -313,7 +279,7 @@ void CloseButton(App& app)
     if (ImGui::Button("x##closepanel", { size, size }))
         app.ShowEditPanel(false);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Hide the edit panel (Ctrl+E; double-click a row to open it again)");
+        ImGui::SetTooltip("Hide the edit panel (View > Edit panel or Ctrl+E brings it back)");
 }
 
 }
@@ -330,11 +296,7 @@ void DrawEditPanel(App& app, ProtoTab& tab)
         ImGui::TextDisabled("Click a row to edit it.");
         CloseButton(app);
         if (proto.key != kNoColumn && ImGui::Button("New row"))
-            app.Guard([&] {
-                auto fresh = proto.MakeRow();
-                fresh[proto.key].number = static_cast<std::int64_t>(NextKey(tab));
-                app.JumpTo(tab, table.Add(std::move(fresh)));
-            });
+            app.Guard([&] { app.NewRow(tab); });
         return;
     }
 
@@ -352,14 +314,10 @@ void DrawEditPanel(App& app, ProtoTab& tab)
         + ImGui::GetFrameHeight();
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - buttons));
     if (ImGui::Button("Duplicate"))
-        app.Guard([&] { app.JumpTo(tab, table.Duplicate(row)); });
+        app.Guard([&] { app.DuplicateRow(tab); });
     ImGui::SameLine();
     if (ImGui::Button("New") && proto.key != kNoColumn)
-        app.Guard([&] {
-            auto fresh = proto.MakeRow();
-            fresh[proto.key].number = static_cast<std::int64_t>(NextKey(tab));
-            app.JumpTo(tab, table.Add(std::move(fresh)));
-        });
+        app.Guard([&] { app.NewRow(tab); });
     ImGui::SameLine();
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.54f, 0.35f, 0.07f, 1.0f));
     if (ImGui::Button("Delete"))

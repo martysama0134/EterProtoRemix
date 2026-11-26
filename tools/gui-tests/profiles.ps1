@@ -28,6 +28,8 @@ function Run-Steps([string]$name, [string]$steps) {
 # Unsaved-changes prompt: Save 563, Discard 699, Cancel 835 at y 459.
 Run-Steps 'switch' @"
 frames 20
+key ctrl+e
+frames 5
 shot {WORK}\1-default.png
 click 1040 10
 frames 5

@@ -146,7 +146,7 @@ bool App::RequestClose()
 {
     if (allowClose_)
         return true;
-    if (EditPanelEditing())
+    if (EditPanelEditing() || GridEditing())
     {
         // Let the field being edited commit first; the frame decides.
         ImGui::ClearActiveID();
@@ -645,6 +645,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
 
         massUpdate_.Reset();
         ResetEditPanel();
+        ResetGridEdit();
         schema_ = std::move(schema);
         tabs_ = std::move(tabs);
         active_ = 0;
@@ -709,6 +710,7 @@ void App::PutTab(ProtoTab tab)
         {
             massUpdate_.Reset();
             ResetEditPanel();
+            ResetGridEdit();
             open = std::move(tab);
             ShowTab(open);
             return;
@@ -839,6 +841,7 @@ void App::OpenBinary(const std::filesystem::path& path)
     tabs.back().binary = path;
     massUpdate_.Reset();
     ResetEditPanel();
+    ResetGridEdit();
     schema_ = std::move(schema);
     tabs_ = std::move(tabs);
     active_ = 0;
@@ -1122,6 +1125,7 @@ void App::CloseFiles()
     const auto closed = PathToUtf8(folder_);
     massUpdate_.Reset();
     ResetEditPanel();
+    ResetGridEdit();
     tabs_.clear();   // before the schema their protos point into
     schema_.reset();
     active_ = 0;
@@ -1196,6 +1200,13 @@ void App::DrawMenu()
             tab->Table().Undo();
         if (ImGui::MenuItem("Redo", "Ctrl+Y", false, tab != nullptr))
             tab->Table().Redo();
+        ImGui::Separator();
+        if (ImGui::MenuItem("New row", "Insert", false, tab != nullptr && tab->proto->key != kNoColumn))
+            Guard([&] { NewRow(*tab); });
+        if (ImGui::MenuItem("Duplicate row", "Ctrl+D", false, tab != nullptr && tab->current != kNoColumn))
+            Guard([&] { DuplicateRow(*tab); });
+        if (ImGui::MenuItem("Delete rows", "Ctrl+Delete", false, tab != nullptr && tab->current != kNoColumn))
+            Guard([&] { DeleteRows(*tab); });
         ImGui::Separator();
         if (ImGui::MenuItem("Find", "Ctrl+F", false, tab != nullptr))
             focusSearch = true;
@@ -1461,6 +1472,66 @@ void App::CopyRows(ProtoTab& tab, app::SnippetFormat format)
     ImGui::SetClipboardText(utf8.c_str());
     const char* const what = format == app::SnippetFormat::Text ? "txt lines" : format == app::SnippetFormat::Names ? "names lines" : "SQL";
     saveMessage_ = "copied " + std::to_string(rows.size()) + (rows.size() == 1 ? " row as " : " rows as ") + what;
+}
+
+void App::NewRow(ProtoTab& tab)
+{
+    const auto& proto = *tab.proto;
+    if (proto.key == kNoColumn)
+        return;
+    auto& table = tab.Table();
+    std::int64_t key = 0;
+    for (std::size_t row = 0; row < table.Size(); ++row)
+        if (!table.Deleted(row))
+            key = std::max(key, table.At(row)[proto.key].number + table.At(row)[proto.key].extra);
+    auto fresh = proto.MakeRow();
+    fresh[proto.key].number = key + 1;
+    JumpTo(tab, table.Add(std::move(fresh)));
+}
+
+void App::DuplicateRow(ProtoTab& tab)
+{
+    auto& table = tab.Table();
+    if (tab.current < table.Size() && !table.Deleted(tab.current))
+        JumpTo(tab, table.Duplicate(tab.current));
+}
+
+void App::DeleteRows(ProtoTab& tab)
+{
+    auto& table = tab.Table();
+    std::vector<std::size_t> rows;
+    for (const auto row : tab.view)
+        if (row < tab.selected.size() && tab.selected[row] && !table.Deleted(row))
+            rows.push_back(row);
+    if (rows.empty() && tab.current < table.Size() && !table.Deleted(tab.current))
+        rows.push_back(tab.current);
+    if (rows.empty())
+        return;
+    // The first row shown after the last deleted one stays current, else the one before the first.
+    auto next = kNoColumn;
+    const auto last = std::find(tab.view.begin(), tab.view.end(), rows.back());
+    for (auto it = last; it != tab.view.end(); ++it)
+        if (std::find(rows.begin(), rows.end(), *it) == rows.end())
+        {
+            next = *it;
+            break;
+        }
+    if (next == kNoColumn)
+        for (auto it = std::find(tab.view.begin(), tab.view.end(), rows.front()); it != tab.view.begin();)
+            if (--it, std::find(rows.begin(), rows.end(), *it) == rows.end())
+            {
+                next = *it;
+                break;
+            }
+    table.Begin();
+    for (const auto row : rows)
+        table.Delete(row);
+    table.Commit();
+    std::fill(tab.selected.begin(), tab.selected.end(), 0);
+    tab.current = tab.anchor = next;
+    if (next != kNoColumn)
+        tab.selected[next] = 1;
+    saveMessage_ = "deleted " + std::to_string(rows.size()) + (rows.size() == 1 ? " row" : " rows") + "; Ctrl+Z undoes it";
 }
 
 void App::DrawRecentMenu()
@@ -1745,8 +1816,7 @@ void App::CreateNewWorkspace()
     const auto written = app::CreateWorkspace(dir, protos, ref);
     if (!OpenFolder(dir))
         return;
-    ShowEditPanel(true);
-    saveMessage_ = "created " + std::to_string(written.size()) + " files in " + PathToUtf8(dir) + "; add rows with New in the edit panel";
+    saveMessage_ = "created " + std::to_string(written.size()) + " files in " + PathToUtf8(dir) + "; add rows with Edit > New row (Insert)";
 }
 
 void App::DrawCountryPicker()
@@ -2113,6 +2183,12 @@ void App::Frame()
             tab->Table().Undo();
         if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z))
             tab->Table().Redo();
+        if (ImGui::IsKeyChordPressed(ImGuiKey_Insert))
+            Guard([&] { NewRow(*tab); });
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_D))
+            Guard([&] { DuplicateRow(*tab); });
+        if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Delete))
+            Guard([&] { DeleteRows(*tab); });
     }
 
     const auto statusHeight = ImGui::GetFrameHeightWithSpacing();
@@ -2134,7 +2210,8 @@ void App::Frame()
                 if (tab.viewVersion != tab.Table().Version())
                     RefreshView(tab);
                 const auto panelWidth = EditPanelShown() ? ImGui::GetFontSize() * 30 + ImGui::GetStyle().ItemSpacing.x : 0.0f;
-                ImGui::BeginChild("grid", { -panelWidth, -statusHeight });
+                // The grid moves its current cell itself: ImGui's keyboard navigation would fight it.
+                ImGui::BeginChild("grid", { -panelWidth, -statusHeight }, ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs);
                 DrawGrid(*this, tab);
                 ImGui::EndChild();
                 if (EditPanelShown())
@@ -2166,6 +2243,7 @@ void App::Frame()
         massUpdate_.Draw(*this, showMassUpdate);
 
     FlushEditPanel(*this);
+    FlushGridEdit(*this);
     if (saveAfterFrame_)
     {
         auto tabs = std::move(*saveAfterFrame_);

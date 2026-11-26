@@ -1,11 +1,16 @@
 #include "GridView.h"
 
 #include "App.h"
+#include "CellEdit.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstring>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -196,10 +201,338 @@ void SortView(const App& app, ProtoTab& tab)
     tab.view = std::move(sorted);
 }
 
+namespace {
+
+constexpr std::size_t kCellBuffer = 1024;
+
+// The one cell being typed into, across frames.
+struct CellEditor
+{
+    ProtoTab* tab = nullptr;
+    std::size_t row = kNoColumn;
+    std::size_t column = kNoColumn;
+    char text[kCellBuffer] = {};
+    std::string original;   // the text when editing started: unchanged text is not written
+    bool focus = false;     // take the keyboard on this frame's draw
+    bool place = false;     // the field just got the keyboard: select all, or put the caret after typed text
+    bool selectAll = true;
+    int tabbed = 0;         // Tab (+1) or Shift+Tab (-1) wrote the field: edit the next cell
+    int drawn = -1;         // the frame the field was last drawn
+    std::string error;      // why the last text was refused; the field stays open
+};
+
+// The list under a cell's arrow.
+struct CellList
+{
+    ProtoTab* tab = nullptr;
+    std::size_t row = kNoColumn;
+    std::size_t column = kNoColumn;
+    ImVec2 at;
+    float width = 0;
+    char filter[64] = {};
+    bool open = false;   // opened on the next DrawGrid, outside the table's ID scope
+};
+
+CellEditor g_edit;
+CellList g_list;
+
+void StartEdit(App& app, ProtoTab& tab, std::size_t row, std::size_t column, const std::string* typed = nullptr)
+{
+    g_edit = {};
+    g_edit.tab = &tab;
+    g_edit.row = row;
+    g_edit.column = column;
+    g_edit.original = app.Display(tab, row, column);
+    const auto& text = typed ? *typed : g_edit.original;
+    const auto length = std::min(text.size(), kCellBuffer - 1);
+    std::memcpy(g_edit.text, text.data(), length);
+    g_edit.text[length] = 0;
+    g_edit.selectAll = typed == nullptr;
+    g_edit.focus = true;
+    tab.current = row;
+    tab.cell = column;
+}
+
+// Writes changed text. Refused text keeps the field open, red, with the reason; false then.
+bool FinishEdit(App& app)
+{
+    if (g_edit.tab && g_edit.original != g_edit.text)
+    {
+        std::optional<std::string> refused;
+        app.Guard([&] { refused = WriteCellText(app, *g_edit.tab, g_edit.row, g_edit.column, g_edit.text); });
+        if (refused)
+        {
+            g_edit.error = std::move(*refused);
+            g_edit.focus = true;
+            g_edit.selectAll = false;
+            return false;
+        }
+    }
+    g_edit = {};
+    return true;
+}
+
+int PlaceCaret(ImGuiInputTextCallbackData* data)
+{
+    if (!g_edit.place)
+        return 0;
+    g_edit.place = false;
+    if (g_edit.selectAll)
+        data->SelectAll();
+    else
+        data->CursorPos = data->SelectionStart = data->SelectionEnd = data->BufTextLen;
+    return 0;
+}
+
+// Shown columns in display order (the user can reorder and hide them), as table columns. Inside the table only.
+std::vector<std::size_t> DisplayOrder(const ProtoTab& tab)
+{
+    const auto* const table = ImGui::GetCurrentTable();
+    std::vector<std::size_t> order;
+    for (int n = 0; n < table->ColumnsCount; ++n)
+    {
+        const auto index = table->DisplayOrderToIndex[n];
+        if (table->Columns[index].IsEnabled && static_cast<std::size_t>(index) < tab.columns.size())
+            order.push_back(tab.columns[static_cast<std::size_t>(index)]);
+    }
+    return order;
+}
+
+void MoveCell(ProtoTab& tab, int rows, int columns)
+{
+    if (rows != 0)
+    {
+        const auto it = std::find(tab.view.begin(), tab.view.end(), tab.current);
+        if (it == tab.view.end())
+            return;
+        const auto at = std::clamp<std::ptrdiff_t>((it - tab.view.begin()) + rows, 0, static_cast<std::ptrdiff_t>(tab.view.size()) - 1);
+        const auto row = tab.view[static_cast<std::size_t>(at)];
+        std::fill(tab.selected.begin(), tab.selected.end(), 0);
+        tab.selected[row] = 1;
+        tab.current = tab.anchor = row;
+    }
+    if (columns != 0)
+    {
+        const auto order = DisplayOrder(tab);
+        if (order.empty())
+            return;
+        const auto it = std::find(order.begin(), order.end(), tab.cell);
+        const auto at = it == order.end() ? 0 : std::clamp<std::ptrdiff_t>((it - order.begin()) + columns, 0, static_cast<std::ptrdiff_t>(order.size()) - 1);
+        tab.cell = order[static_cast<std::size_t>(at)];
+    }
+    tab.followCurrent = true;
+}
+
+// The current cell, or the first shown column of the current row.
+std::size_t CurrentCell(const ProtoTab& tab)
+{
+    if (tab.cell != kNoColumn && std::find(tab.columns.begin(), tab.columns.end(), tab.cell) != tab.columns.end())
+        return tab.cell;
+    const auto order = DisplayOrder(tab);
+    return order.empty() ? kNoColumn : order.front();
+}
+
+// Keys on the grid when no field has the keyboard: arrows move the current cell, Enter or F2 edits it, typing replaces it.
+void GridKeys(App& app, ProtoTab& tab, bool focused)
+{
+    auto& table = tab.Table();
+    if (!focused || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) || g_edit.tab
+        || tab.current >= table.Size() || table.Deleted(tab.current))
+        return;
+    const auto& io = ImGui::GetIO();
+    if (io.KeyCtrl || io.KeyAlt)
+        return;
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
+        MoveCell(tab, -1, 0);
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
+        MoveCell(tab, 1, 0);
+    if (ImGui::IsKeyPressed(ImGuiKey_PageUp))
+        MoveCell(tab, -20, 0);
+    if (ImGui::IsKeyPressed(ImGuiKey_PageDown))
+        MoveCell(tab, 20, 0);
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+        MoveCell(tab, 0, -1);
+    if (ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_Tab))
+        MoveCell(tab, 0, 1);
+    const auto column = CurrentCell(tab);
+    if (column == kNoColumn)
+        return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || ImGui::IsKeyPressed(ImGuiKey_F2, false))
+    {
+        StartEdit(app, tab, tab.current, column);
+        return;
+    }
+    std::string typed;
+    for (const auto c : io.InputQueueCharacters)
+        if (c > ' ')
+        {
+            char utf8[5] = {};
+            ImTextCharToUtf8(utf8, c);
+            typed += utf8;
+        }
+    if (!typed.empty())
+        StartEdit(app, tab, tab.current, column, &typed);
+}
+
+// The text field over the edited cell; Enter or a click elsewhere writes it, Escape drops it, Tab writes and goes right.
+void DrawEditor(App& app, ProtoTab& tab, float width)
+{
+    const auto bad = !g_edit.error.empty();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, { 2.0f, 0.0f });
+    if (bad)
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.55f, 0.12f, 0.12f, 0.95f));
+    if (g_edit.focus)
+    {
+        ImGui::SetKeyboardFocusHere();
+        g_edit.focus = false;
+        g_edit.place = true;
+    }
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputText("##cell", g_edit.text, kCellBuffer, ImGuiInputTextFlags_CallbackAlways, PlaceCaret);
+    // The grid has no keyboard navigation, so Tab is ours.
+    if (ImGui::IsItemActive() && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
+    {
+        g_edit.tabbed = ImGui::GetIO().KeyShift ? -1 : 1;
+        ImGui::ClearActiveID();
+    }
+    if (bad)
+        ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    g_edit.drawn = ImGui::GetFrameCount();
+    if (bad && (ImGui::IsItemHovered() || ImGui::IsItemActive()))
+        ImGui::SetTooltip("%s (Escape puts the old value back)", g_edit.error.c_str());
+    if (!ImGui::IsItemDeactivated())
+        return;
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        g_edit = {};
+        return;
+    }
+    const auto tabbed = g_edit.tabbed;
+    g_edit.tabbed = 0;
+    if (FinishEdit(app) && tabbed != 0)
+    {
+        MoveCell(tab, 0, tabbed);
+        StartEdit(app, tab, tab.current, tab.cell);
+    }
+}
+
+void DrawCellList(ProtoTab& tab)
+{
+    if (g_list.open && g_list.tab == &tab)
+    {
+        ImGui::OpenPopup("##celllist");
+        g_list.open = false;
+        g_list.filter[0] = 0;
+    }
+    const auto em = ImGui::GetFontSize();
+    ImGui::SetNextWindowPos(g_list.at);
+    ImGui::SetNextWindowSizeConstraints({ std::max(g_list.width, 12 * em), 0 }, { std::max(g_list.width, 30 * em), 26 * em });
+    if (!ImGui::BeginPopup("##celllist"))
+        return;
+    auto& table = tab.Table();
+    std::vector<Choice> choices;
+    const auto kind = g_list.tab == &tab && g_list.row < table.Size() && !table.Deleted(g_list.row) ? ChoicesOf(tab, g_list.row, g_list.column, choices) : ListKind::None;
+    // Escape in the filter field would only clear it.
+    if (kind == ListKind::None || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    const auto enter = ImGui::InputTextWithHint("##filter", "filter", g_list.filter, sizeof g_list.filter, ImGuiInputTextFlags_EnterReturnsTrue);
+    std::string filter = g_list.filter;
+    std::transform(filter.begin(), filter.end(), filter.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    const auto shown = [&](const Choice& choice) {
+        if (filter.empty())
+            return true;
+        auto name = choice.name;
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        return name.find(filter) != std::string::npos;
+    };
+    const auto row = g_list.row;
+    const auto column = g_list.column;
+    const auto value = table.At(row)[column].number;
+    const auto unknown = table.UnknownAt(row, column) != nullptr;
+    const auto set = [&](std::int64_t number) {
+        auto next = table.At(row)[column];
+        next.number = number;
+        table.Set(row, column, std::move(next));
+    };
+    ImGui::Separator();
+    if (kind == ListKind::One)
+    {
+        // Enter in the filter takes the first match.
+        auto first = true;
+        for (const auto& choice : choices)
+        {
+            if (!shown(choice))
+                continue;
+            const auto selected = !unknown && value == choice.number;
+            if (ImGui::Selectable(choice.name.c_str(), selected) || (enter && first))
+            {
+                set(choice.number);
+                ImGui::CloseCurrentPopup();
+            }
+            if (selected && ImGui::IsWindowAppearing())
+                ImGui::SetScrollHereY(0.5f);
+            first = false;
+        }
+    }
+    else
+    {
+        // Flags: each click flips one bit and the list stays open; names the schema doesn't define are kept.
+        const auto bits = static_cast<std::uint64_t>(value);
+        for (const auto& choice : choices)
+        {
+            if (!shown(choice))
+                continue;
+            auto on = (bits & static_cast<std::uint64_t>(choice.number)) != 0;
+            if (ImGui::Checkbox(choice.name.c_str(), &on))
+                set(static_cast<std::int64_t>(bits ^ static_cast<std::uint64_t>(choice.number)));
+        }
+    }
+    ImGui::EndPopup();
+}
+
+}
+
+void FlushGridEdit(App& app)
+{
+    // The field was not drawn this frame (row scrolled or filtered away, tab switched): write what was typed.
+    if (!g_edit.tab || g_edit.drawn == ImGui::GetFrameCount() || g_edit.focus)
+        return;
+    if (g_edit.row >= g_edit.tab->Table().Size() || g_edit.tab->Table().Deleted(g_edit.row) || !FinishEdit(app))
+        g_edit = {};
+}
+
+bool GridEditing()
+{
+    return g_edit.tab != nullptr;
+}
+
+void ResetGridEdit()
+{
+    g_edit = {};
+    g_list = {};
+}
+
 void DrawGrid(App& app, ProtoTab& tab)
 {
     const auto& proto = *tab.proto;
     auto& table = tab.Table();
+    const auto focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
+    if (table.LiveCount() == 0 && proto.key != kNoColumn)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("No rows yet.");
+        ImGui::SameLine();
+        if (ImGui::Button("New row (Insert)"))
+            app.Guard([&] { app.NewRow(tab); });
+    }
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable | ImGuiTableFlags_Sortable
         | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
     const auto columnCount = static_cast<int>(tab.columns.size());
@@ -224,12 +557,23 @@ void DrawGrid(App& app, ProtoTab& tab)
         specs->SpecsDirty = false;
         app.RefreshView(tab);
     }
+    GridKeys(app, tab, focused);
 
+    const auto lineHeight = ImGui::GetTextLineHeight();
+    const auto padding = ImGui::GetStyle().CellPadding;
+    std::vector<Choice> choices;
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(tab.view.size()));
-    if (tab.scrollToCurrent)
+    if (tab.scrollToCurrent || tab.followCurrent)
     {
         const auto it = std::find(tab.view.begin(), tab.view.end(), tab.current);
+        if (it != tab.view.end())
+            clipper.IncludeItemByIndex(static_cast<int>(it - tab.view.begin()));
+    }
+    if (g_edit.tab == &tab)
+    {
+        // The edited row stays drawn so its field keeps the keyboard.
+        const auto it = std::find(tab.view.begin(), tab.view.end(), g_edit.row);
         if (it != tab.view.end())
             clipper.IncludeItemByIndex(static_cast<int>(it - tab.view.begin()));
     }
@@ -251,6 +595,10 @@ void DrawGrid(App& app, ProtoTab& tab)
                 const auto issue = tab.cellIssues.find({ row, column });
                 const auto hasIssue = issue != tab.cellIssues.end();
                 const auto fallback = app.IsFallback(tab, row, column);
+                const auto editing = g_edit.tab == &tab && g_edit.row == row && g_edit.column == column;
+                const auto current = tab.current == row && tab.cell == column;
+                const auto cellMin = ImGui::GetCursorScreenPos();
+                const auto cellWidth = ImGui::GetContentRegionAvail().x;
                 if (added)
                     ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, kAdded);
                 else if (table.Dirty(row, column))
@@ -258,15 +606,22 @@ void DrawGrid(App& app, ProtoTab& tab)
                 else if (fallback)
                     ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, kMissing);
                 if (unknown)
-                {
-                    const auto min = ImGui::GetCursorScreenPos();
-                    Hatch(min, { min.x + ImGui::GetContentRegionAvail().x, min.y + ImGui::GetTextLineHeight() });
-                }
+                    Hatch(cellMin, { cellMin.x + cellWidth, cellMin.y + lineHeight });
+                const auto list = current ? ChoicesOf(tab, row, column, choices) : ListKind::None;
+                const auto arrow = list == ListKind::None ? 0.0f : lineHeight;
                 if (i == 0)
                 {
                     const auto selected = tab.selected[row] != 0 || tab.current == row;
-                    if (ImGui::Selectable((text + "##row").c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
+                    const auto label = (editing ? std::string() : text) + "##row";
+                    if (ImGui::Selectable(label.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick))
+                    {
                         Click(tab, row);
+                        const auto hovered = ImGui::TableGetHoveredColumn();
+                        if (hovered >= 0 && hovered < columnCount)
+                            tab.cell = tab.columns[static_cast<std::size_t>(hovered)];
+                        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && tab.cell != kNoColumn)
+                            StartEdit(app, tab, row, tab.cell);
+                    }
                     // Right-click: copy the selected rows (this one when it is not among them) for another workspace or a tutorial.
                     if (ImGui::BeginPopupContextItem("rowmenu"))
                     {
@@ -278,17 +633,44 @@ void DrawGrid(App& app, ProtoTab& tab)
                             app.Guard([&] { app.CopyRows(tab, app::SnippetFormat::Names); });
                         if (ImGui::MenuItem("Copy as SQL"))
                             app.Guard([&] { app.CopyRows(tab, app::SnippetFormat::Sql); });
+                        ImGui::Separator();
+                        if (tab.proto->key != kNoColumn && ImGui::MenuItem("New row", "Insert"))
+                            app.Guard([&] { app.NewRow(tab); });
+                        if (ImGui::MenuItem("Duplicate row", "Ctrl+D"))
+                            app.Guard([&] { app.DuplicateRow(tab); });
+                        if (ImGui::MenuItem("Delete rows", "Ctrl+Delete"))
+                            app.Guard([&] { app.DeleteRows(tab); });
                         ImGui::EndPopup();
                     }
-                    // With the edit panel hidden, a double-click opens it on this row.
-                    if (!app.EditPanelShown() && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-                        app.ShowEditPanel(true);
                     if (tab.scrollToCurrent && tab.current == row)
                     {
                         ImGui::SetScrollHereY(0.5f);
                         tab.scrollToCurrent = false;
                     }
+                    if (tab.followCurrent && tab.current == row)
+                    {
+                        // Just enough to show the current cell: below the header row, right of the frozen first column.
+                        auto* const grid = ImGui::GetCurrentTable();
+                        auto rect = ImRect(cellMin.x, cellMin.y - lineHeight - 2 * padding.y, cellMin.x + cellWidth, cellMin.y + lineHeight + padding.y);
+                        ImGuiScrollFlags scroll = ImGuiScrollFlags_KeepVisibleEdgeY;
+                        for (std::size_t n = 1; n < tab.columns.size(); ++n)
+                            if (tab.columns[n] == tab.cell)
+                            {
+                                rect.Min.x = grid->Columns[static_cast<int>(n)].MinX - grid->Columns[0].WidthGiven - 2 * padding.x;
+                                rect.Max.x = grid->Columns[static_cast<int>(n)].MaxX;
+                                scroll |= ImGuiScrollFlags_KeepVisibleEdgeX;
+                            }
+                        ImGui::ScrollToRect(grid->InnerWindow, rect, scroll);
+                        tab.followCurrent = false;
+                    }
+                    if (editing)
+                    {
+                        ImGui::SetCursorScreenPos(cellMin);
+                        DrawEditor(app, tab, cellWidth - arrow);
+                    }
                 }
+                else if (editing)
+                    DrawEditor(app, tab, cellWidth - arrow);
                 else if (unknown || hasIssue || fallback)
                 {
                     ImGui::PushStyleColor(ImGuiCol_Text, hasIssue ? kIssueText : kUnknownText);
@@ -297,7 +679,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                 }
                 else
                     ImGui::TextUnformatted(text.c_str());
-                if ((unknown || hasIssue) && ImGui::IsItemHovered())
+                if (!editing && (unknown || hasIssue) && ImGui::IsItemHovered())
                 {
                     std::string tip = hasIssue ? issue->second : std::string();
                     if (unknown)
@@ -309,12 +691,41 @@ void DrawGrid(App& app, ProtoTab& tab)
                     }
                     ImGui::SetTooltip("%s", tip.c_str());
                 }
+                if (current)
+                {
+                    auto* const draw = ImGui::GetWindowDrawList();
+                    draw->AddRect({ cellMin.x - padding.x, cellMin.y - padding.y }, { cellMin.x + cellWidth + padding.x, cellMin.y + lineHeight + padding.y },
+                        ImGui::GetColorU32(ImGuiCol_NavCursor), 0.0f, 0, 1.5f);
+                    if (arrow > 0)
+                    {
+                        // Like a combo's arrow: the enum / subtype tokens or the flags of this cell.
+                        const ImVec2 at{ cellMin.x + cellWidth - arrow, cellMin.y };
+                        ImGui::SetCursorScreenPos(at);
+                        if (ImGui::InvisibleButton("##list", { arrow, lineHeight }))
+                        {
+                            if (!g_edit.error.empty())
+                                g_edit = {};
+                            g_list.tab = &tab;
+                            g_list.row = row;
+                            g_list.column = column;
+                            g_list.at = { cellMin.x - padding.x, cellMin.y + lineHeight + padding.y };
+                            g_list.width = cellWidth + 2 * padding.x;
+                            g_list.open = true;
+                        }
+                        draw->AddRectFilled(at, { at.x + arrow, at.y + lineHeight }, ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_ButtonHovered : ImGuiCol_Button));
+                        ImGui::RenderArrow(draw, { at.x + arrow * 0.2f, at.y + lineHeight * 0.15f }, ImGui::GetColorU32(ImGuiCol_Text), ImGuiDir_Down, 0.7f);
+                        if (ImGui::IsItemHovered())
+                            ImGui::SetTooltip(list == ListKind::Bits ? "Pick the flags" : "Pick a value");
+                    }
+                }
             }
             ImGui::PopID();
         }
     }
     tab.scrollToCurrent = false;
+    tab.followCurrent = false;
     ImGui::EndTable();
+    DrawCellList(tab);
 }
 
 }

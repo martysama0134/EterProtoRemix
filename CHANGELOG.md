@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **GUI: edit in the grid.** Cells are edited in place, like in a database tool: double-click, Enter, F2 or typing
+  on the selected cell; Tab goes to the next one, Escape puts the old value back, arrow keys move. The selected type,
+  subtype or flags cell has an arrow with its tokens (with a filter; flags are ticked). A refused value stays red with
+  the reason.
+- **GUI rows:** Edit > New row (Insert), Duplicate row (Ctrl+D) and Delete rows (Ctrl+Delete, the selected rows in
+  one undo step), also on a row's right-click menu.
+- **GUI:** the edit panel starts hidden (View > Edit panel or Ctrl+E shows it; the choice is remembered). Double-click
+  edits a cell now instead of opening it. A new workspace opens without it: Insert adds the first row.
+
 ## 2.1.0
 
 - **GUI start screen:** with nothing open the window shows Open folder, Open file, New workspace and Unpack client

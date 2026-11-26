@@ -48,11 +48,13 @@ struct ProtoTab
     std::vector<std::size_t> columns;    // shown columns: txt columns and the locale name
     std::vector<std::size_t> view;       // visible rows in display order
     std::size_t current = kNoColumn;     // row shown in the edit panel
+    std::size_t cell = kNoColumn;        // the grid's current cell: its table column in the current row
     std::vector<char> selected;          // per row
     std::size_t anchor = kNoColumn;      // shift-click anchor
     int sortColumn = -1;
     bool sortDescending = false;
     bool scrollToCurrent = false;
+    bool followCurrent = false;          // arrow keys: scroll just enough to show the current cell
 
     // Filter bar
     char search[256] = {};
@@ -132,6 +134,12 @@ public:
     bool focusSearch = false;   // Edit > Find: the filter bar's Search field takes the keyboard on the next frame
     // Edit > Copy rows as ...: the selected rows (else the edited one) of the tab, in the order shown, to the clipboard.
     void CopyRows(ProtoTab& tab, app::SnippetFormat format);
+    // Edit > New row: a default row with the next free key, made current.
+    void NewRow(ProtoTab& tab);
+    // Edit > Duplicate row: a copy of the current row, made current.
+    void DuplicateRow(ProtoTab& tab);
+    // Edit > Delete rows: the selected rows (else the current one) in one undo step; the next row shown becomes current.
+    void DeleteRows(ProtoTab& tab);
     Settings& Prefs() { return settings_; }
     // The row editor on the right; hidden, the grid takes the whole width. Remembered in the GUI settings.
     bool EditPanelShown() const noexcept { return settings_.editPanel; }

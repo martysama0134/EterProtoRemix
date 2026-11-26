@@ -54,8 +54,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   and the recent folders and files with their profile. Click one to open it; its X removes it from the list (the
   files stay), Clear recent empties it. File > Recent has the same list.
 - **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
-  with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with New in the edit
-  panel. Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
+  with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with Edit > New
+  row (Insert). Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
 - **Tools > Pack** (Ctrl+P) writes `item_proto` / `mob_proto` into the folder from its txt files, and **Tools > Export
   SQL** writes `item_proto.sql` / `mob_proto.sql` (an upsert of every row): the same as `eterproto-cli pack all` and
   `convert all --to sql` there, write settings included. **Tools > Pack from database** packs from the database tables
@@ -83,11 +83,19 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
     file inside a folder named like one of its countries fills that country, saved into that country's names file of
     the workspace; otherwise the names are saved into the tab's names file. The dropped file is never written.
 - File > Close closes every open file (asking first about unsaved changes) and leaves the window empty, as at start.
-- View > Edit panel (Ctrl+E, or the X at its top right) hides the row editor; double-click a row to open it again.
 - One tab per proto: sort by any column, search by vnum, range or name (Edit > Find, Ctrl+F), filter with a `Where` line
   (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits.
-- The right panel edits the selected row: names, numbers, types and subtypes as lists, flags as chips.
-  Duplicate, New row and Delete row are there too. Every change can be undone (Ctrl+Z / Ctrl+Y).
+- Edit cells in the grid, as in a database tool: click a cell, then double-click it, press Enter or F2, or just type
+  (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
+  puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens
+  (`ITEM_WEAPON`, `ANTI_DROP | ANTI_SELL`) or picked from the list under the arrow of the selected cell (type in its
+  filter, Enter takes the first match; flags are ticked one by one). A value the column can't take turns the cell
+  red, says why and is not written.
+- Edit > New row (Insert) adds a row with the next free vnum, Duplicate row (Ctrl+D) copies the selected one and
+  Delete rows (Ctrl+Delete) deletes the selected rows; they are on a row's right-click menu too. Every change can be
+  undone (Ctrl+Z / Ctrl+Y).
+- View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
+  lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step.
   Its Examples list has ready statements (weapon and armour VALUE0-VALUE5, item level requirement, prices, mob EXP

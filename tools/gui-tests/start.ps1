@@ -3,7 +3,7 @@
 #   .\tools\gui-tests\start.ps1 [-Release] [-Keep]
 # Checks: the start screen's Open folder button opens a folder; after File > Close the folder is in the recent list and a
 # click there opens it again; Tools > Pack writes item_proto / mob_proto and Tools > Export SQL the .sql files; Ctrl+N
-# makes a workspace of another profile (r207) with empty txt files, New in the edit panel adds a row, Save and Ctrl+P
+# makes a workspace of another profile (r207) with empty txt files, Insert adds a row, Save and Ctrl+P
 # write it. Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -27,7 +27,6 @@ Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 # Start screen buttons at y 158: Open folder 357, Open file 585, New workspace 813, Unpack client locales 1041.
 # File > Close at 65 158; the first recent row at 600 290. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
-# Edit panel: New row at 947 153.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
@@ -74,7 +73,7 @@ key enter
 frames 30
 shot {WORK}\5-new-opened.png
 exec findstr r207 "{WORK}\new\eterproto.json"
-click 947 153
+key insert
 frames 10
 key ctrl+shift+s
 frames 30

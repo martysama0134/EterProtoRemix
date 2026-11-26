@@ -36,6 +36,8 @@ $ws = Join-Path $work 'edit'
 Seed $ws
 Run-Steps 'edit' $ws @'
 frames 20
+key ctrl+e
+frames 5
 click 833 11
 frames 5
 click 830 78
@@ -83,6 +85,8 @@ $ws = Join-Path $work 'undo'
 Seed $ws
 Run-Steps 'undo' $ws @'
 frames 20
+key ctrl+e
+frames 5
 click 833 11
 frames 5
 click 830 78
@@ -129,6 +133,8 @@ $ws = Join-Path $work 'fallback'
 Seed $ws
 Run-Steps 'fallback' $ws @'
 frames 20
+key ctrl+e
+frames 5
 click 833 11
 frames 5
 click 830 58
@@ -178,6 +184,8 @@ $ws = Join-Path $work 'pack-unsaved'
 Seed $ws
 Run-Steps 'pack-unsaved' $ws @'
 frames 20
+key ctrl+e
+frames 5
 click 833 11
 frames 5
 click 830 58
@@ -280,6 +288,8 @@ $enc = [Text.Encoding]::GetEncoding(1252)
 [IO.File]::WriteAllText($deNames, [IO.File]::ReadAllText($deNames, $enc).Replace("`n10`tSword+0`r", "`n10`tSchwert+0`r"), $enc)
 Run-Steps 'search' $ws @'
 frames 20
+key ctrl+e
+frames 5
 click 833 11
 frames 5
 click 830 58
