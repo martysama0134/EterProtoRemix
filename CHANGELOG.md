@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - **GUI start screen:** with nothing open the window shows Open folder, Open file, New workspace and Unpack client
   locales with what each does, and the recent folders and files (each with its profile, an X to remove it, Clear

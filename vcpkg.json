@@ -1,6 +1,6 @@
 {
   "name": "eterproto",
-  "version-string": "2.0.0",
+  "version-string": "2.1.0",
   "builtin-baseline": "f9b54c1c539dda8d61c3001bb30eb9f0c5032086",
   "dependencies": [
     "lzokay",
