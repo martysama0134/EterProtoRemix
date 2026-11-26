@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "TokenHelp.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -34,6 +35,16 @@ bool HasList(const ProtoTab& tab, std::size_t column)
         return false;
     const auto kind = tab.proto->columns[column].kind;
     return kind == Kind::Enum || kind == Kind::SubType || kind == Kind::Flags;
+}
+
+// What a flag does, on hover of its line in a list.
+void TokenTip(const ProtoTab& tab, std::size_t column, const std::string& token)
+{
+    if (!ImGui::IsItemHovered() || column >= tab.proto->columns.size())
+        return;
+    const auto help = app::TokenHelp(tab.proto->columns[column], token);
+    if (!help.empty())
+        ImGui::SetTooltip("%.*s", static_cast<int>(help.size()), help.data());
 }
 
 // Table columns (table id, index) already widened for the arrow this session.
@@ -493,6 +504,7 @@ void DrawCellList(ProtoTab& tab)
                 set(choice.number);
                 ImGui::CloseCurrentPopup();
             }
+            TokenTip(tab, column, choice.name);
             if (selected && ImGui::IsWindowAppearing())
                 ImGui::SetScrollHereY(0.5f);
             first = false;
@@ -509,6 +521,7 @@ void DrawCellList(ProtoTab& tab)
             auto on = (bits & static_cast<std::uint64_t>(choice.number)) != 0;
             if (ImGui::Checkbox(choice.name.c_str(), &on))
                 set(static_cast<std::int64_t>(bits ^ static_cast<std::uint64_t>(choice.number)));
+            TokenTip(tab, column, choice.name);
         }
     }
     ImGui::EndPopup();

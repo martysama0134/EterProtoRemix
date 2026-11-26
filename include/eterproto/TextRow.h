@@ -244,6 +244,8 @@ inline std::string TextHeader(const Proto& proto)
 // Cells are read by position, so a renamed or shifted header means every later column may be misread: strict mode stops.
 inline void CheckTextHeader(const Proto& proto, std::span<const std::string_view> cells, Context& ctx)
 {
+    // Shown as "<expected column>: ... the file has "<its header>"".
+    constexpr const char* kHeaderMismatch = "the profile expects this column here; the file has";
     std::size_t index = 0;
     for (const auto& column : proto.columns)
     {
@@ -254,9 +256,9 @@ inline void CheckTextHeader(const Proto& proto, std::span<const std::string_view
         {
             ctx.column = column.label;
             if (ctx.Lenient())
-                ctx.Warn(actual, "header differs from the schema");
+                ctx.Warn(actual, kHeaderMismatch);
             else
-                ctx.Fail(actual, "header differs from the schema");
+                ctx.Fail(actual, kHeaderMismatch);
         }
         ++index;
         if (ctx.Stopped())

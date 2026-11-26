@@ -4,6 +4,10 @@
 
 - **GUI:** type, subtype and flags columns are wide enough for the list arrow, so it no longer covers the value
   (columns saved narrower are widened once).
+- **GUI:** hovering a flag in a cell's list or in the edit panel says what it does in game (anti flags, item flags,
+  wear flags, immunities, mob AI and race flags).
+- A txt header that doesn't match the profile now reads `ITEM_VNUM~RANGE: the profile expects this column here; the
+  file has "Vnum"` instead of `header differs from the schema "Vnum"`, which named the file's header as the schema's.
 
 ## 2.2.0
 

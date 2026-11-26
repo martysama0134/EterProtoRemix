@@ -1798,7 +1798,7 @@ void App::DrawNewWorkspace()
     }
     ImGui::Spacing();
     ImGui::PushTextWrapPos(font * 36);
-    ImGui::TextDisabled("Each file gets just its header, and eterproto.json names the profile. Add rows with New in the edit panel, "
+    ImGui::TextDisabled("Each file gets just its header, and eterproto.json names the profile. Add rows with Edit > New row (Insert), "
                         "then Tools > Pack writes the client files and Tools > Export SQL the SQL.");
     ImGui::PopTextWrapPos();
     ImGui::Spacing();

@@ -90,7 +90,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
   puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens
   (`ITEM_WEAPON`, `ANTI_DROP | ANTI_SELL`) or picked from the list under the arrow of the selected cell (type in its
-  filter, Enter takes the first match; flags are ticked one by one). A token the schema doesn't define (`FOO`, a flag
+  filter, Enter takes the first match; flags are ticked one by one; hover a flag to see what it does in game). A token the schema doesn't define (`FOO`, a flag
   from another server) is written as typed and shown red. A value the column can't hold at all (letters in a number
   column) turns the cell red, says why and is not written.
 - Edit > New row (Insert) adds a row with the next free vnum, Duplicate row (Ctrl+D) copies the selected one and

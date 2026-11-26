@@ -187,7 +187,9 @@ TEST_CASE("A renamed or shifted header stops a strict read and warns in lenient 
     eterproto::CheckTextHeader(proto, header, strict);
     REQUIRE(strict.Stopped());
     CHECK(strict.StopIssue().column == "SUB_TYPE");
-    CHECK(strict.StopIssue().message == "header differs from the schema");
+    // Reads "SUB_TYPE: the profile expects this column here; the file has "SUBTYPE"".
+    CHECK(strict.StopIssue().message == "the profile expects this column here; the file has");
+    CHECK(strict.StopIssue().token == "SUBTYPE");
 
     eterproto::Context lenient(true);
     eterproto::CheckTextHeader(proto, header, lenient);

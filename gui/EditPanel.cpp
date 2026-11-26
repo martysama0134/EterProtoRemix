@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "TokenHelp.h"
 
 #include <eterproto/TextRow.h>
 
@@ -231,6 +232,9 @@ void FlagsField(ProtoTab& tab, std::size_t row, std::size_t column)
             next.number = static_cast<std::int64_t>(bits ^ bit);
             table.Set(row, column, std::move(next));
         }
+        if (ImGui::IsItemHovered())
+            if (const auto help = app::TokenHelp(c, c.tokens->Name(i)); !help.empty())
+                ImGui::SetTooltip("%.*s", static_cast<int>(help.size()), help.data());
     }
     if (const auto* const unknown = table.UnknownAt(row, column))
     {
