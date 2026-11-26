@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - **GUI: edit in the grid.** Cells are edited in place, like in a database tool: double-click, Enter, F2 or typing
   on the selected cell; Tab goes to the next one, Escape puts the old value back, arrow keys move. The selected type,
