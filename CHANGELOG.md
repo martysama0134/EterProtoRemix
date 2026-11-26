@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **GUI:** type, subtype and flags columns are wide enough for the list arrow, so it no longer covers the value
+  (columns saved narrower are widened once).
+
 ## 2.2.0
 
 - **GUI: edit in the grid.** Cells are edited in place, like in a database tool: double-click, Enter, F2 or typing

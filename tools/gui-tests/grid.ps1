@@ -25,16 +25,16 @@ New-Item -ItemType Directory -Force $ws | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws
 
 # Item rows: vnum 10 at y 178, 11 at 198, 12 at 218, 13 at 238, 14 at 258. Columns: locale_name 290, ITEM_TYPE 390
-# (its arrow at 432), ANTI_FLAG 690 (arrow at 780; ANTI_FEMALE in its list at 613 277), GOLD 1070.
+# (its arrow at 452), ANTI_FLAG 700 (arrow at 838; ANTI_FEMALE in its list at 653 277), GOLD 1170.
 Run-Steps 'grid' $ws @'
 frames 20
 move 390 178
 frames 3
 click 390 178
 frames 5
-move 432 178
+move 452 178
 frames 3
-click 432 178
+click 452 178
 frames 10
 type ARMOR
 frames 3
@@ -48,24 +48,24 @@ frames 5
 type Spada+1
 key enter
 frames 5
-move 690 218
+move 700 218
 frames 3
-click 690 218
+click 700 218
 frames 5
-move 780 218
+move 838 218
 frames 3
-click 780 218
+click 838 218
 frames 10
-move 613 277
+move 653 277
 frames 3
-click 613 277
+click 653 277
 frames 5
 shot {WORK}\2-flags-list.png
 key escape
 frames 5
-move 1070 238
+move 1170 238
 frames 3
-click 1070 238
+click 1170 238
 frames 5
 type 777
 key tab

@@ -11,7 +11,9 @@
 #include <cstring>
 #include <numeric>
 #include <optional>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace eterproto::gui {
@@ -24,6 +26,19 @@ constexpr ImU32 kFallbackText = IM_COL32(150, 150, 150, 255);
 constexpr ImU32 kIssueText = IM_COL32(255, 110, 110, 255);
 constexpr ImU32 kRowSelected = IM_COL32(66, 150, 250, 140);
 constexpr ImU32 kRowHovered = IM_COL32(66, 150, 250, 40);
+
+// Enum, subtype and flags columns: the current cell gets a list arrow at its right end.
+bool HasList(const ProtoTab& tab, std::size_t column)
+{
+    if (column >= tab.proto->columns.size())
+        return false;
+    const auto kind = tab.proto->columns[column].kind;
+    return kind == Kind::Enum || kind == Kind::SubType || kind == Kind::Flags;
+}
+
+// Table columns (table id, index) already widened for the arrow this session.
+std::set<std::pair<ImGuiID, int>> g_fitted;
+
 void Hatch(ImVec2 min, ImVec2 max)
 {
     auto* const draw = ImGui::GetWindowDrawList();
@@ -699,6 +714,12 @@ void DrawGrid(App& app, ProtoTab& tab)
                     }
                     ImGui::SetTooltip("%s", tip.c_str());
                 }
+                // Room for the arrow, so it never covers the value and the column fits it.
+                if (!editing && i != 0 && HasList(tab, column))
+                {
+                    ImGui::SameLine(0, 0);
+                    ImGui::Dummy({ lineHeight + padding.x, 0 });
+                }
                 if (current)
                 {
                     auto* const draw = ImGui::GetWindowDrawList();
@@ -732,7 +753,21 @@ void DrawGrid(App& app, ProtoTab& tab)
     }
     tab.scrollToCurrent = false;
     tab.followCurrent = false;
+    auto* const grid = ImGui::GetCurrentTable();
     ImGui::EndTable();
+    // imgui.ini keeps the widths from before the arrow had room: widen such a list column once, when it shows.
+    for (int n = 0; n < columnCount; ++n)
+    {
+        auto& c = grid->Columns[n];
+        if (!c.IsEnabled || !c.IsVisibleX || !HasList(tab, tab.columns[static_cast<std::size_t>(n)]) || !g_fitted.insert({ grid->ID, n }).second)
+            continue;
+        if (c.ContentMaxXUnfrozen > c.WorkMaxX + 1.0f)
+        {
+            // What TableSetColumnWidthAutoAll does for each column.
+            c.CannotSkipItemsQueue = 1 << 0;
+            c.AutoFitQueue = 1 << 1;
+        }
+    }
     DrawCellList(tab);
 }
 
