@@ -5,6 +5,7 @@
 
 #include "Codepage.h"
 #include "Profiles.h"
+#include "Snippets.h"
 #include "Statement.h"
 #include "StatementText.h"
 #include "TextSource.h"
@@ -128,6 +129,9 @@ public:
     void CompileFilter(ProtoTab& tab);
     bool showIssues = false;
     bool showMassUpdate = false;
+    bool focusSearch = false;   // Edit > Find: the filter bar's Search field takes the keyboard on the next frame
+    // Edit > Copy rows as ...: the selected rows (else the edited one) of the tab, in the order shown, to the clipboard.
+    void CopyRows(ProtoTab& tab, app::SnippetFormat format);
     Settings& Prefs() { return settings_; }
     // The row editor on the right; hidden, the grid takes the whole width. Remembered in the GUI settings.
     bool EditPanelShown() const noexcept { return settings_.editPanel; }
@@ -163,6 +167,10 @@ private:
         OpenBinary,
         PackCountries,
         Import,
+        New,
+        Pack,
+        ExportSql,
+        PackDatabase,
     };
 
     void Request(After after, std::filesystem::path path = {});
@@ -171,6 +179,11 @@ private:
     void RequestSave(std::vector<std::size_t> tabs, bool normalized);
     void RunSaves();
     void DrawMenu();
+    // No file open: the main actions, the recent folders and files, and where to drop files.
+    void DrawStart();
+    void DrawRecentMenu();
+    // A recent folder or file: opened the way a drop opens it.
+    void OpenRecent(const std::string& path);
     void DrawStatus();
     void DrawModals();
     void PickAndOpen();
@@ -189,6 +202,30 @@ private:
     void DrawCountryPicker();
     // Packs every country from the files on disk (<folder>/<country>/<binary>, backups kept) and shows the result.
     void PackCountries();
+    // Tools > Pack, Export SQL, Pack from database: what eterproto-cli pack / convert does for each open proto in this
+    // folder, from the files on disk (or the database), then the result in a modal.
+    void RunFolder(After what);
+    // The open tabs are this folder's own txt files (not packed files, a country workspace or a txt under another name).
+    bool PlainFolder() const;
+    // File > New workspace: the form, then the folder with empty txt files of the picked profile, opened.
+    void ShowNewWorkspace();
+    void DrawNewWorkspace();
+    void CreateNewWorkspace();
+    struct NewForm
+    {
+        char folder[1024] = {};
+        std::vector<app::ProfileListing> profiles;
+        std::size_t profile = 0;
+        struct ProtoChoice
+        {
+            std::string name;
+            std::string files;   // "item_proto.txt, item_names.txt"
+            bool write = true;
+        };
+        std::vector<ProtoChoice> protos;
+        std::size_t protosOf = static_cast<std::size_t>(-1);   // the profile the list above belongs to
+    };
+    NewForm new_;
     ProtoTab* TabOf(const std::string& proto);
     void ShowTab(ProtoTab& tab);
     // Adds the tab, or replaces the one of the same proto (two would save to the same files), and shows it.
@@ -224,6 +261,7 @@ private:
     bool allCountries_ = false;
     HWND window_;
     std::filesystem::path folder_;
+    std::optional<app::SqlConfig> sql_;   // the folder's "sql" section: Pack from database needs it, Copy rows as SQL uses its table names
     app::LoadedProfile profile_;
     app::ProfileSearch search_;
     std::vector<app::ProfileListing> profiles_;

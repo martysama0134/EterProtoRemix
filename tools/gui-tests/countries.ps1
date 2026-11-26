@@ -230,7 +230,7 @@ pick {WORK}\client
 pick {WORK}\import
 click 20 11
 frames 5
-click 80 98
+click 80 118
 frames 40
 shot {WORK}\12-import-preview.png
 key enter
@@ -248,7 +248,7 @@ pick {WORK}\client
 pick {WORK}\import-cancel
 click 20 11
 frames 5
-click 80 98
+click 80 118
 frames 40
 key escape
 frames 10
@@ -261,7 +261,7 @@ pick {WORK}\client
 pick {WORK}\import-other
 click 20 11
 frames 5
-click 80 98
+click 80 118
 frames 40
 shot {WORK}\14-import-other-profile.png
 key enter
@@ -313,7 +313,7 @@ pick {WORK}\client
 pick {WORK}\import-custom
 click 20 11
 frames 5
-click 80 98
+click 80 118
 frames 40
 key enter
 frames 60

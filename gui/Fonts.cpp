@@ -17,6 +17,13 @@ std::string FontPath(const char* file)
     return std::filesystem::exists(path, ignored) ? path : std::string();
 }
 
+ImFont* g_title = nullptr;
+
+}
+
+ImFont* TitleFont()
+{
+    return g_title;
 }
 
 void LoadFonts(ImGuiIO& io, float scale)
@@ -68,6 +75,10 @@ void LoadFonts(ImGuiIO& io, float scale)
         merge.MergeMode = true;
         io.Fonts->AddFontFromFileTTF(malgun.c_str(), size, &merge, korean.Data);
     }
+    // After the main font, which stays the default (Fonts[0]).
+    g_title = nullptr;
+    if (const auto semibold = FontPath("seguisb.ttf"); !semibold.empty())
+        g_title = io.Fonts->AddFontFromFileTTF(semibold.c_str(), 32.0f * scale);
 }
 
 }

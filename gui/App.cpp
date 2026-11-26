@@ -1,6 +1,7 @@
 #include "App.h"
 
 #include "EditPanel.h"
+#include "Fonts.h"
 #include "GridView.h"
 #include "IssuesPanel.h"
 
@@ -9,7 +10,9 @@
 #include "Commands.h"
 #include "Migrate.h"
 #include "MultiCountry.h"
+#include "NewWorkspace.h"
 #include "ProtoFiles.h"
+#include "RunProto.h"
 #include "Workspace.h"
 #include "WriteSettings.h"
 #include "WorkspaceConfig.h"
@@ -227,6 +230,14 @@ void App::Continue()
         break;
     case After::Import:
         ImportLocales();
+        break;
+    case After::New:
+        ShowNewWorkspace();
+        break;
+    case After::Pack:
+    case After::ExportSql:
+    case After::PackDatabase:
+        RunFolder(after);
         break;
     }
 }
@@ -639,6 +650,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         active_ = 0;
         folder_ = dir;
         binary_ = false;
+        sql_ = workspace.config.sql;
         profile_ = std::move(profile);
         search_ = workspace.search;
         profiles_ = app::ListProfiles(search_);
@@ -662,7 +674,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
                 list += (list.empty() ? "" : ", ") + country;
             saveMessage_ = "warning: \"countries\" in eterproto.json lists " + list + (missingCountries.size() == 1 ? ", which has" : ", which have") + " no folder here";
         }
-        settings_.AddRecent(PathToUtf8(dir), profile_.id.name);
+        settings_.AddRecent(PathToUtf8(file.empty() ? dir : file), profile_.id.name);
         settings_.Save();
         UpdateTitle();
         return true;
@@ -832,6 +844,7 @@ void App::OpenBinary(const std::filesystem::path& path)
     active_ = 0;
     folder_ = dir;
     binary_ = true;
+    sql_.reset();
     profile_ = std::move(profile);
     search_ = workspace.search;
     profiles_ = app::ListProfiles(search_);
@@ -846,8 +859,11 @@ void App::OpenBinary(const std::filesystem::path& path)
         RefreshView(tab);
     }
     saveMessage_ = message;
+    settings_.AddRecent(PathToUtf8(path), profile_.id.name);
+    settings_.Save();
     UpdateTitle();
 }
+
 void App::ApplyNames(const std::filesystem::path& path, const std::string& proto)
 {
     // A names file whose name doesn't say item or mob goes to the tab shown.
@@ -1112,6 +1128,7 @@ void App::CloseFiles()
     selectTab_.reset();
     folder_.clear();
     binary_ = false;
+    sql_.reset();
     profile_ = {};
     search_ = {};
     profiles_.clear();
@@ -1134,6 +1151,8 @@ void App::DrawMenu()
         return;
     if (ImGui::BeginMenu("File"))
     {
+        if (ImGui::MenuItem("New workspace...", "Ctrl+N"))
+            Guard([&] { Request(After::New); });
         if (ImGui::MenuItem("Open file..."))
             Guard([&] {
                 if (const auto file = PickFile(window_, L"Open item_proto / mob_proto (packed), their .txt or a names file"))
@@ -1141,19 +1160,7 @@ void App::DrawMenu()
             });
         if (ImGui::MenuItem("Open folder...", "Ctrl+O"))
             Guard([&] { Request(After::Pick); });
-        if (ImGui::BeginMenu("Recent", !settings_.recent.empty()))
-        {
-            for (const auto& recent : std::vector<std::string>(settings_.recent))
-            {
-                std::error_code ec;
-                const auto missing = !std::filesystem::is_directory(app::PathFromUtf8(recent), ec);
-                const auto profile = settings_.recentProfiles.find(recent);
-                const auto shortcut = missing ? std::string("(missing)") : profile != settings_.recentProfiles.end() ? profile->second : std::string();
-                if (ImGui::MenuItem(recent.c_str(), shortcut.c_str(), false, !missing))
-                    Guard([&] { Request(After::Open, app::PathFromUtf8(recent)); });
-            }
-            ImGui::EndMenu();
-        }
+        DrawRecentMenu();
         if (ImGui::MenuItem("Unpack client locales..."))
             Guard([&] { Request(After::Import); });
         if (ImGui::MenuItem("Reload", nullptr, false, !folder_.empty()))
@@ -1190,7 +1197,15 @@ void App::DrawMenu()
         if (ImGui::MenuItem("Redo", "Ctrl+Y", false, tab != nullptr))
             tab->Table().Redo();
         ImGui::Separator();
-        ImGui::MenuItem("Find", "Ctrl+F", false, false);
+        if (ImGui::MenuItem("Find", "Ctrl+F", false, tab != nullptr))
+            focusSearch = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Copy rows as txt lines", nullptr, false, tab != nullptr))
+            Guard([&] { CopyRows(*tab, app::SnippetFormat::Text); });
+        if (ImGui::MenuItem("Copy rows as names lines", nullptr, false, tab != nullptr && tab->proto->locale != kNoColumn))
+            Guard([&] { CopyRows(*tab, app::SnippetFormat::Names); });
+        if (ImGui::MenuItem("Copy rows as SQL", nullptr, false, tab != nullptr))
+            Guard([&] { CopyRows(*tab, app::SnippetFormat::Sql); });
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View"))
@@ -1208,6 +1223,19 @@ void App::DrawMenu()
         ImGui::MenuItem("Mass update", "Ctrl+M", &showMassUpdate, !tabs_.empty());
         if (ImGui::MenuItem("Pack all countries", nullptr, false, !countries_.empty()))
             Guard([&] { Request(After::PackCountries); });
+        // A folder of txt files: the packed files from the txt, an SQL file, or the packed files from the database.
+        const auto plainFolder = PlainFolder();
+        if (ImGui::MenuItem("Pack", "Ctrl+P", false, plainFolder))
+            Guard([&] { Request(After::Pack); });
+        ImGui::SetItemTooltip("Writes the client's item_proto / mob_proto into this folder from its txt files, like eterproto-cli pack all.");
+        if (ImGui::MenuItem("Export SQL", nullptr, false, plainFolder))
+            Guard([&] { Request(After::ExportSql); });
+        ImGui::SetItemTooltip("Writes item_proto.sql / mob_proto.sql (an upsert of every row) into this folder, like eterproto-cli convert all --to sql.");
+        if (ImGui::MenuItem("Pack from database", nullptr, false, plainFolder && sql_.has_value()))
+            Guard([&] { Request(After::PackDatabase); });
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip(sql_ ? "Writes the client's item_proto / mob_proto into this folder from the database tables, like Mysql2Proto."
+                                   : "Needs an \"sql\" section in this folder's eterproto.json (see eterproto.json.sample).");
         ImGui::EndMenu();
     }
     if (!tabs_.empty())
@@ -1353,6 +1381,374 @@ void App::RunImport()
         saveMessage_ = "unpacked " + std::to_string(import.countries.size()) + " countries into " + PathToUtf8(import.dest);
 }
 
+bool App::PlainFolder() const
+{
+    if (tabs_.empty() || binary_ || !countries_.empty())
+        return false;
+    // A txt opened by itself under another name (item_proto (1).txt) is not what pack reads from the folder.
+    std::error_code ec;
+    return std::all_of(tabs_.begin(), tabs_.end(), [&](const ProtoTab& tab) {
+        return std::filesystem::equivalent(tab.source->TextFile(), folder_ / app::PathFromUtf8(tab.proto->txtFile), ec);
+    });
+}
+
+void App::RunFolder(After what)
+{
+    if (!PlainFolder())
+        return;
+    // The same run as eterproto-cli in this folder: its eterproto.json layers, write settings and SQL connection.
+    const auto workspace = app::ResolveWorkspace(folder_, folder_, std::nullopt, std::nullopt);
+    app::Options options;
+    options.command = what == After::ExportSql ? app::Command::Convert : app::Command::Pack;
+    options.from = what == After::PackDatabase ? app::Format::Sql : app::Format::Text;
+    options.to = what == After::ExportSql ? app::Format::Sql : app::Format::Bin;
+    options.in = folder_;
+    options.out = folder_;
+    options.outGiven = true;
+    std::vector<std::string> lines;
+    std::vector<std::string> warnings;
+    const auto writes = options.to == app::Format::Bin ? app::WriteOptionsFor(*schema_, {}, std::nullopt, workspace.config, profile_.id.name, search_, &warnings)
+                                                       : std::map<std::string, app::WriteOptions>{};
+    for (const auto& warning : warnings)
+        lines.push_back("warning: " + warning);
+    std::size_t files = 0;
+    std::string failed;   // the protos that wrote nothing
+    for (const auto& tab : tabs_)
+    {
+        const auto& proto = *tab.proto;
+        if (options.to == app::Format::Bin && !proto.binary)
+            continue;
+        app::Report report;
+        const auto write = writes.find(proto.name);
+        const auto exit = app::RunProto(proto, options, workspace.config.sql, workspace.search.exeDir, write != writes.end() ? write->second : app::WriteOptions{}, report);
+        if (exit != 0)
+            failed += (failed.empty() ? "" : ", ") + proto.name + "_proto";
+        files += report.written.size();
+        lines.insert(lines.end(), report.lines.begin(), report.lines.end());
+    }
+    const char* const title = what == After::Pack ? "Pack" : what == After::ExportSql ? "Export SQL" : "Pack from database";
+    const auto summary = "wrote " + std::to_string(files) + (files == 1 ? " file" : " files") + (failed.empty() ? "" : "; " + failed + " not written (see below)");
+    constexpr std::size_t kShownLines = 30;
+    std::string text = std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(summary[0])))) + summary.substr(1) + " in " + PathToUtf8(folder_) + ".\n\n";
+    for (std::size_t i = 0; i < lines.size() && i < kShownLines; ++i)
+        text += lines[i] + "\n";
+    if (lines.size() > kShownLines)
+        text += "... " + std::to_string(lines.size() - kShownLines) + " more lines\n";
+    modalText_ = std::move(text);
+    modal_ = title;
+    saveMessage_ = std::string(title) + ": " + summary;
+}
+
+void App::CopyRows(ProtoTab& tab, app::SnippetFormat format)
+{
+    const auto& table = tab.Table();
+    std::vector<std::size_t> rows;
+    for (const auto row : tab.view)
+        if (row < tab.selected.size() && tab.selected[row] && !table.Deleted(row))
+            rows.push_back(row);
+    if (rows.empty() && tab.current < table.Size() && !table.Deleted(tab.current))
+        rows.push_back(tab.current);
+    if (rows.empty())
+    {
+        saveMessage_ = "click the rows to copy first (Ctrl or Shift for more)";
+        return;
+    }
+    const auto bytes = app::RowsSnippet(table, rows, format, sql_.value_or(app::SqlConfig{}));
+    // The clipboard takes UTF-8: NAME is CP949, LOCALE_NAME the session's code page, SQL is ASCII (text in hex).
+    const auto utf8 = format == app::SnippetFormat::Text ? app::DecodeToUtf8(bytes, codepages_.text)
+        : format == app::SnippetFormat::Names            ? app::DecodeToUtf8(bytes, codepages_.locale)
+                                                         : bytes;
+    ImGui::SetClipboardText(utf8.c_str());
+    const char* const what = format == app::SnippetFormat::Text ? "txt lines" : format == app::SnippetFormat::Names ? "names lines" : "SQL";
+    saveMessage_ = "copied " + std::to_string(rows.size()) + (rows.size() == 1 ? " row as " : " rows as ") + what;
+}
+
+void App::DrawRecentMenu()
+{
+    if (!ImGui::BeginMenu("Recent", !settings_.recent.empty()))
+        return;
+    for (const auto& recent : std::vector<std::string>(settings_.recent))
+    {
+        std::error_code ec;
+        const auto missing = !std::filesystem::exists(app::PathFromUtf8(recent), ec);
+        const auto profile = settings_.recentProfiles.find(recent);
+        const auto shortcut = missing ? std::string("(missing)") : profile != settings_.recentProfiles.end() ? profile->second : std::string();
+        if (ImGui::MenuItem(recent.c_str(), shortcut.c_str(), false, !missing))
+            Guard([&] { OpenRecent(recent); });
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Clear recent"))
+    {
+        settings_.ClearRecent();
+        settings_.Save();
+    }
+    ImGui::EndMenu();
+}
+
+void App::OpenRecent(const std::string& path)
+{
+    OpenPath(app::PathFromUtf8(path));
+}
+
+void App::DrawStart()
+{
+    const auto font = ImGui::GetFontSize();
+    const auto& style = ImGui::GetStyle();
+    ImGui::BeginChild("start", { 0, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() });
+    const auto width = std::min(ImGui::GetContentRegionAvail().x - font * 2, font * 56);
+    const auto left = std::max(font, (ImGui::GetContentRegionAvail().x - width) * 0.5f);
+
+    ImGui::Dummy({ 0, font * 1.5f });
+    ImGui::SetCursorPosX(left);
+    auto* const title = TitleFont();
+    if (title)
+        ImGui::PushFont(title);
+    ImGui::TextUnformatted("EterProto ReMIX");
+    if (title)
+        ImGui::PopFont();
+    ImGui::SetCursorPosX(left);
+    ImGui::TextDisabled("item_proto / mob_proto: txt files, client binaries and SQL  -  %s", ETERPROTO_VERSION);
+    ImGui::Dummy({ 0, font });
+
+    struct Action
+    {
+        const char* label;
+        const char* hint;
+        After after;   // None: pick a file
+    };
+    static constexpr Action kActions[] = {
+        { "Open folder...", "A workspace with item_proto.txt / mob_proto.txt. Ctrl+O", After::Pick },
+        { "Open file...", "A packed item_proto / mob_proto, one of their txt files or a names file.", After::None },
+        { "New workspace...", "Empty txt files of a profile, to fill from scratch. Ctrl+N", After::New },
+        { "Unpack client locales...", "Every country of a client into one shared txt and the names per country.", After::Import },
+    };
+    const auto gap = style.ItemSpacing.x * 2;
+    const ImVec2 size((width - gap * 3) / 4, font * 3.0f);
+    const auto top = ImGui::GetCursorPosY();
+    auto bottom = top;
+    for (std::size_t i = 0; i < std::size(kActions); ++i)
+    {
+        const auto& action = kActions[i];
+        const auto x = left + static_cast<float>(i) * (size.x + gap);
+        ImGui::SetCursorPos({ x, top });
+        if (ImGui::Button(action.label, size))
+            Guard([&] {
+                if (action.after != After::None)
+                    Request(action.after);
+                else if (const auto file = PickFile(window_, L"Open item_proto / mob_proto (packed), their .txt or a names file"))
+                    OpenPath(*file);
+            });
+        ImGui::SetCursorPos({ x, top + size.y + style.ItemSpacing.y });
+        ImGui::PushTextWrapPos(x + size.x);
+        ImGui::TextDisabled("%s", action.hint);
+        ImGui::PopTextWrapPos();
+        bottom = std::max(bottom, ImGui::GetCursorPosY());
+    }
+    ImGui::SetCursorPosY(bottom + font);
+
+    ImGui::SetCursorPosX(left);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Recent");
+    if (!settings_.recent.empty())
+    {
+        const char* const clear = "Clear recent";
+        ImGui::SameLine(left + width - ImGui::CalcTextSize(clear).x - style.FramePadding.x * 2);
+        if (ImGui::Button(clear))
+        {
+            settings_.ClearRecent();
+            settings_.Save();
+        }
+    }
+    const auto rowHeight = font * 2.6f;
+    const auto wanted = rowHeight * static_cast<float>(std::max<std::size_t>(settings_.recent.size(), 1)) + style.WindowPadding.y * 2;
+    const auto listHeight = std::max(rowHeight, std::min(ImGui::GetContentRegionAvail().y - font * 3, wanted));
+    ImGui::SetCursorPosX(left);
+    ImGui::BeginChild("recent", { width, listHeight }, ImGuiChildFlags_Borders);
+    if (settings_.recent.empty())
+        ImGui::TextDisabled("Nothing opened yet: the folders and files you open show up here.");
+    const auto recents = settings_.recent;
+    for (std::size_t i = 0; i < recents.size(); ++i)
+    {
+        const auto& recent = recents[i];
+        const auto path = app::PathFromUtf8(recent);
+        std::error_code ec;
+        const auto exists = std::filesystem::exists(path, ec);
+        const auto isFolder = exists && std::filesystem::is_directory(path, ec);
+        const auto profile = settings_.recentProfiles.find(recent);
+        ImGui::PushID(static_cast<int>(i));
+        const auto start = ImGui::GetCursorPos();
+        const auto inner = ImGui::GetContentRegionAvail().x;
+        const auto removeWidth = ImGui::GetFrameHeight();
+        const auto flags = ImGuiSelectableFlags_AllowOverlap | (exists ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled);
+        if (ImGui::Selectable("##open", false, flags, { inner - removeWidth - style.ItemSpacing.x, rowHeight - style.ItemSpacing.y }))
+            Guard([&] { OpenRecent(recent); });
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", isFolder ? "Open this folder" : "Open this file");
+        ImGui::SetCursorPos({ start.x + style.FramePadding.x, start.y + style.FramePadding.y * 0.5f });
+        const auto name = PathToUtf8(path.filename()) + (isFolder ? "\\" : "");
+        if (exists)
+            ImGui::TextUnformatted(name.c_str());
+        else
+            ImGui::TextDisabled("%s  (missing)", name.c_str());
+        ImGui::SetCursorPosX(start.x + style.FramePadding.x);
+        ImGui::TextDisabled("%s", recent.c_str());
+        if (profile != settings_.recentProfiles.end())
+        {
+            const auto profileWidth = ImGui::CalcTextSize(profile->second.c_str()).x;
+            ImGui::SetCursorPos({ start.x + inner - removeWidth - style.ItemSpacing.x * 2 - profileWidth, start.y + style.FramePadding.y * 0.5f });
+            ImGui::TextDisabled("%s", profile->second.c_str());
+        }
+        ImGui::SetCursorPos({ start.x + inner - removeWidth, start.y + (rowHeight - style.ItemSpacing.y - removeWidth) * 0.5f });
+        if (ImGui::Button("x", { removeWidth, removeWidth }))
+        {
+            settings_.RemoveRecent(recent);
+            settings_.Save();
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Remove from the list (the files stay)");
+        ImGui::SetCursorPos({ start.x, start.y + rowHeight });
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::SetCursorPosX(left);
+    ImGui::TextDisabled("Or drop a folder, a packed item_proto / mob_proto, their txt or a names file on the window.");
+    ImGui::EndChild();
+}
+
+void App::ShowNewWorkspace()
+{
+    // Built-in profiles and the custom ones found from the open folder (or the current one).
+    auto search = search_;
+    if (!schema_)
+    {
+        std::error_code ec;
+        const auto cwd = std::filesystem::current_path(ec);
+        search = app::ResolveWorkspace(cwd, cwd, std::nullopt, std::nullopt).search;
+    }
+    NewForm form;
+    for (auto& listing : app::ListProfiles(search))
+        if (!listing.shadowed)
+            form.profiles.push_back(std::move(listing));
+    const auto current = schema_ ? profile_.id.name : std::string(app::kDefaultProfile);
+    for (std::size_t i = 0; i < form.profiles.size(); ++i)
+        if (form.profiles[i].id.name == current)
+            form.profile = i;
+    if (!folder_.empty())
+    {
+        const auto suggested = PathToUtf8(folder_.parent_path() / L"new-workspace");
+        strncpy_s(form.folder, suggested.c_str(), _TRUNCATE);
+    }
+    new_ = std::move(form);
+    modal_ = "New workspace";
+}
+
+void App::DrawNewWorkspace()
+{
+    if (!ImGui::BeginPopupModal("New workspace", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const auto font = ImGui::GetFontSize();
+    const ImVec2 button(font * 8, 0);
+    if (new_.profiles.empty())
+    {
+        ImGui::TextUnformatted("No profile found.");
+        if (ImGui::Button("Close", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    // The protos of the picked profile, read once per pick.
+    if (new_.protosOf != new_.profile)
+    {
+        new_.protosOf = new_.profile;
+        new_.protos.clear();
+        const auto& listing = new_.profiles[new_.profile];
+        Guard([&] {
+            const auto schema = app::LoadProfileSchema(listing.id.builtin ? "builtin:" + listing.id.name : PathToUtf8(listing.id.file), {});
+            for (const auto& proto : schema.Protos())
+                new_.protos.push_back({ proto.name, proto.txtFile + (proto.locale != kNoColumn ? ", " + proto.namesFile : std::string()), true });
+        });
+    }
+
+    ImGui::TextUnformatted("Folder");
+    ImGui::SetNextItemWidth(font * 30);
+    ImGui::InputTextWithHint("##newfolder", "a new or empty folder", new_.folder, sizeof new_.folder);
+    ImGui::SameLine();
+    if (ImGui::Button("Browse..."))
+        if (const auto picked = PickFolder(window_, L"Pick the folder for the new workspace"))
+            strncpy_s(new_.folder, PathToUtf8(*picked).c_str(), _TRUNCATE);
+
+    ImGui::TextUnformatted("Profile");
+    ImGui::SetNextItemWidth(font * 30);
+    const auto& picked = new_.profiles[new_.profile];
+    if (ImGui::BeginCombo("##newprofile", app::ProfileDisplayName(picked).c_str()))
+    {
+        for (std::size_t i = 0; i < new_.profiles.size(); ++i)
+        {
+            const auto& listing = new_.profiles[i];
+            if (ImGui::Selectable(app::ProfileDisplayName(listing).c_str(), i == new_.profile))
+                new_.profile = i;
+            if (!listing.structs.empty())
+            {
+                ImGui::SameLine(font * 14);
+                ImGui::TextDisabled("%s", listing.structs.c_str());
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PushTextWrapPos(font * 36);
+    if (!new_.profiles[new_.profile].description.empty())
+        ImGui::TextDisabled("%s", new_.profiles[new_.profile].description.c_str());
+    ImGui::PopTextWrapPos();
+
+    ImGui::TextUnformatted("Files");
+    auto any = false;
+    for (auto& proto : new_.protos)
+    {
+        ImGui::Checkbox(proto.files.c_str(), &proto.write);
+        any = any || proto.write;
+    }
+    ImGui::Spacing();
+    ImGui::PushTextWrapPos(font * 36);
+    ImGui::TextDisabled("Each file gets just its header, and eterproto.json names the profile. Add rows with New in the edit panel, "
+                        "then Tools > Pack writes the client files and Tools > Export SQL the SQL.");
+    ImGui::PopTextWrapPos();
+    ImGui::Spacing();
+    const auto ready = any && new_.folder[0] != '\0';
+    ImGui::BeginDisabled(!ready);
+    if (ImGui::Button("Create", button) || (ready && ImGui::IsKeyPressed(ImGuiKey_Enter)))
+    {
+        ImGui::CloseCurrentPopup();
+        Guard([&] { CreateNewWorkspace(); });
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void App::CreateNewWorkspace()
+{
+    const auto dir = app::PathFromUtf8(new_.folder);
+    if (!dir.is_absolute())
+        throw std::runtime_error("Pick the folder for the new workspace with Browse..., or type its full path.");
+    const auto& listing = new_.profiles.at(new_.profile);
+    // How the folder's eterproto.json names the profile: its name when that finds the same profile from there.
+    const auto search = app::ResolveWorkspace(dir, dir, std::nullopt, std::nullopt).search;
+    const auto ref = app::ProfileReference(listing.id, search, dir);
+    const auto schema = app::LoadProfileSchema(ref, search);
+    std::vector<const Proto*> protos;
+    for (const auto& choice : new_.protos)
+        if (choice.write)
+            if (const auto* const proto = schema.FindProto(choice.name))
+                protos.push_back(proto);
+    const auto written = app::CreateWorkspace(dir, protos, ref);
+    if (!OpenFolder(dir))
+        return;
+    ShowEditPanel(true);
+    saveMessage_ = "created " + std::to_string(written.size()) + " files in " + PathToUtf8(dir) + "; add rows with New in the edit panel";
+}
+
 void App::DrawCountryPicker()
 {
     const auto font = ImGui::GetFontSize();
@@ -1471,7 +1867,8 @@ void App::DrawStatus()
 {
     if (tabs_.empty())
     {
-        ImGui::TextDisabled("File > Open folder... (Ctrl+O) opens a folder with item_proto.txt / mob_proto.txt");
+        if (!saveMessage_.empty())
+            ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "%s", saveMessage_.c_str());
         return;
     }
     const auto* const tab = ActiveTab();
@@ -1639,6 +2036,15 @@ void App::DrawModals()
         }
         ImGui::EndPopup();
     }
+    DrawNewWorkspace();
+    for (const auto* const result : { "Pack", "Export SQL", "Pack from database" })
+        if (ImGui::BeginPopupModal(result, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            text();
+            if (ImGui::Button("OK", button) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+                ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
     if (ImGui::BeginPopupModal("Pack all countries", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         text();
@@ -1676,6 +2082,10 @@ void App::Frame()
     DrawMenu();
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O))
         Guard([&] { Request(After::Pick); });
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_N))
+        Guard([&] { Request(After::New); });
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_P) && PlainFolder())
+        Guard([&] { Request(After::Pack); });
     // Saving waits for the end of the frame so a field still being typed in commits first.
     if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S) && ActiveTab())
     {
@@ -1740,6 +2150,8 @@ void App::Frame()
         ImGui::EndTabBar();
         selectTab_.reset();
     }
+    else if (tabs_.empty())
+        DrawStart();
     else
         ImGui::Dummy({ 0, ImGui::GetContentRegionAvail().y - statusHeight });
 

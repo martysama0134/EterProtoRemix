@@ -141,12 +141,12 @@ frames 20
 pick {WORK}\reload\item.bin
 click 20 11
 frames 5
-click 65 38
+click 65 58
 frames 40
 exec cmd /c copy /y "{WORK}\spada\bin\item_proto" "{WORK}\reload\item.bin"
 click 20 11
 frames 5
-click 65 118
+click 65 138
 frames 40
 shot {WORK}\11-binary-reloaded.png
 key ctrl+s
@@ -174,7 +174,7 @@ exec findstr /b /c:"VNUM" "{WORK}\mixed\mob_proto.txt"
 close
 '@
 
-# File > Close (at 65 138) with an edit asks first (Discard 699 459), then leaves nothing open: the mob dropped next from
+# File > Close (at 65 158) with an edit asks first (Discard 699 459), then leaves nothing open: the mob dropped next from
 # the same folder opens by itself, so Save all writes only its files.
 Run-Steps 'close' $null @'
 frames 20
@@ -188,7 +188,7 @@ click 1123 369
 frames 5
 click 20 11
 frames 5
-click 65 138
+click 65 158
 frames 10
 shot {WORK}\14-close-unsaved.png
 click 699 459

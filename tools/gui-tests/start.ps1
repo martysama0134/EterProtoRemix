@@ -1,0 +1,92 @@
+# GUI start screen, recent list, Tools > Pack / Export SQL and File > New workspace, run hidden through tools/gui-test.ps1
+# (no real input, focus or user settings).
+#   .\tools\gui-tests\start.ps1 [-Release] [-Keep]
+# Checks: the start screen's Open folder button opens a folder; after File > Close the folder is in the recent list and a
+# click there opens it again; Tools > Pack writes item_proto / mob_proto and Tools > Export SQL the .sql files; Ctrl+N
+# makes a workspace of another profile (r207) with empty txt files, New in the edit panel adds a row, Save and Ctrl+P
+# write it. Coordinates are for the default 1400x860 window.
+param([switch]$Release, [switch]$Keep)
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$work = Join-Path ([IO.Path]::GetTempPath()) ("eterproto-gui-start-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$golden = Join-Path $repo 'golden\r156\input'
+
+function Run-Steps([string]$name, [string]$folder, [string]$steps) {
+    $script = Join-Path $work "$name.txt"
+    Set-Content -Encoding ascii $script $steps.Replace('{WORK}', $work)
+    $flags = @{ Script = $script }
+    if ($folder) { $flags.Folder = $folder }
+    if ($Release) { $flags.Release = $true }
+    & (Join-Path $repo 'tools\gui-test.ps1') @flags | Out-Host
+    if ($LASTEXITCODE) { throw "$name failed (exit $LASTEXITCODE); see $script.log" }
+}
+
+New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
+Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
+
+# Start screen buttons at y 158: Open folder 357, Open file 585, New workspace 813, Unpack client locales 1041.
+# File > Close at 65 158; the first recent row at 600 290. Tools: Pack at 170 78, Export SQL at 170 98.
+# New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
+# Edit panel: New row at 947 153.
+Run-Steps 'start' $null @'
+frames 20
+shot {WORK}\1-start.png
+pick {WORK}\ws
+click 357 158
+frames 30
+click 20 11
+frames 5
+click 65 158
+frames 10
+shot {WORK}\2-recent.png
+move 600 290
+frames 3
+click 600 290
+frames 30
+click 139 11
+frames 5
+click 170 78
+frames 30
+shot {WORK}\3-packed.png
+key enter
+frames 5
+exec cmd /c if not exist "{WORK}\ws\item_proto" exit 1
+exec cmd /c if not exist "{WORK}\ws\mob_proto" exit 1
+click 139 11
+frames 5
+click 170 98
+frames 30
+key enter
+frames 5
+exec findstr /b /c:"INSERT INTO" "{WORK}\ws\item_proto.sql"
+exec findstr /b /c:"INSERT INTO" "{WORK}\ws\mob_proto.sql"
+key ctrl+n
+frames 10
+pick {WORK}\new
+click 940 347
+frames 5
+click 665 393
+frames 10
+click 460 460
+frames 10
+shot {WORK}\4-new-form.png
+key enter
+frames 30
+shot {WORK}\5-new-opened.png
+exec findstr r207 "{WORK}\new\eterproto.json"
+click 947 153
+frames 10
+key ctrl+shift+s
+frames 30
+exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\new\item_proto.txt' -Pattern '^1\t' -Quiet)) { exit 1 }"
+key ctrl+p
+frames 30
+shot {WORK}\6-new-packed.png
+key enter
+frames 5
+exec cmd /c if not exist "{WORK}\new\item_proto" exit 1
+close
+'@
+
+Write-Host "screenshots in $work"
+if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

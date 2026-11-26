@@ -157,13 +157,27 @@ void Settings::Save() const
     WriteFile(folder / L"eterproto-gui.json", out);
 }
 
-void Settings::AddRecent(const std::string& folder, const std::string& profile)
+void Settings::AddRecent(const std::string& path, const std::string& profile)
 {
-    Push(recent, folder, kRecent);
+    Push(recent, path, kRecent);
     if (!profile.empty())
-        recentProfiles[folder] = profile;
+        recentProfiles[path] = profile;
     std::erase_if(recentProfiles, [&](const auto& entry) { return std::find(recent.begin(), recent.end(), entry.first) == recent.end(); });
     std::erase_if(recentCountries, [&](const auto& entry) { return std::find(recent.begin(), recent.end(), entry.first) == recent.end(); });
+}
+
+void Settings::RemoveRecent(const std::string& path)
+{
+    std::erase(recent, path);
+    recentProfiles.erase(path);
+    recentCountries.erase(path);
+}
+
+void Settings::ClearRecent()
+{
+    recent.clear();
+    recentProfiles.clear();
+    recentCountries.clear();
 }
 
 void Settings::AddHistory(const std::string& statement)

@@ -72,8 +72,11 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         ImGui::SameLine();
     };
     const auto em = ImGui::GetFontSize();
-    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F))
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F) || app.focusSearch)
+    {
         ImGui::SetKeyboardFocusHere();
+        app.focusSearch = false;
+    }
     field("Search", "##search", tab.search, sizeof tab.search, 16 * em, "vnum, 100-200 or name");
     field(proto.key != kNoColumn ? proto.columns[proto.key].Name().c_str() : "Key", "##vfrom", tab.vnumFrom, sizeof tab.vnumFrom, 5 * em, "from");
     field(nullptr, "##vto", tab.vnumTo, sizeof tab.vnumTo, 5 * em, "to");
@@ -264,6 +267,19 @@ void DrawGrid(App& app, ProtoTab& tab)
                     const auto selected = tab.selected[row] != 0 || tab.current == row;
                     if (ImGui::Selectable((text + "##row").c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
                         Click(tab, row);
+                    // Right-click: copy the selected rows (this one when it is not among them) for another workspace or a tutorial.
+                    if (ImGui::BeginPopupContextItem("rowmenu"))
+                    {
+                        if (!selected)
+                            Click(tab, row);
+                        if (ImGui::MenuItem("Copy as txt lines"))
+                            app.Guard([&] { app.CopyRows(tab, app::SnippetFormat::Text); });
+                        if (tab.proto->locale != kNoColumn && ImGui::MenuItem("Copy as names lines"))
+                            app.Guard([&] { app.CopyRows(tab, app::SnippetFormat::Names); });
+                        if (ImGui::MenuItem("Copy as SQL"))
+                            app.Guard([&] { app.CopyRows(tab, app::SnippetFormat::Sql); });
+                        ImGui::EndPopup();
+                    }
                     // With the edit panel hidden, a double-click opens it on this row.
                     if (!app.EditPanelShown() && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                         app.ShowEditPanel(true);

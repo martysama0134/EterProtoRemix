@@ -50,9 +50,25 @@ LOCALE_NAME text uses `"codepage"` from `eterproto.json` (default 1252): a numbe
 `eterproto-gui.exe` opens a folder with `item_proto.txt` / `mob_proto.txt` (and their names files) with the same settings
 and profile as `eterproto-cli` run in that folder. You can also drop a folder on the exe or pass it as an argument.
 
+- **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales, with what each does,
+  and the recent folders and files with their profile. Click one to open it; its X removes it from the list (the
+  files stay), Clear recent empties it. File > Recent has the same list.
+- **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
+  with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with New in the edit
+  panel. Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
+- **Tools > Pack** (Ctrl+P) writes `item_proto` / `mob_proto` into the folder from its txt files, and **Tools > Export
+  SQL** writes `item_proto.sql` / `mob_proto.sql` (an upsert of every row): the same as `eterproto-cli pack all` and
+  `convert all --to sql` there, write settings included. **Tools > Pack from database** packs from the database tables
+  (like Mysql2Proto); it needs an `"sql"` section in `eterproto.json` (see [SQL setup](#sql-setup)). Each asks about
+  unsaved edits first and reads the files on disk. They work on a folder opened as such (a country workspace has Pack all
+  countries instead; packed files and a txt opened under another name have none of them).
+- **Copy rows:** Edit > Copy rows as txt lines / names lines / SQL, or right-click a row: the selected rows (Ctrl or
+  Shift click for more) as lines to paste into another `item_proto.txt` and names file, or as an SQL upsert of just
+  those rows, for a tutorial or another server.
+
 - The **Profile** list at the top right switches the folder to another profile: it writes `"schema"` into the folder's
   `eterproto.json` (other keys are kept) and reloads. It only switches when the txt headers fit the new profile, and
-  asks about unsaved edits first. File > Recent shows each folder with the profile it last used.
+  asks about unsaved edits first.
 
 - **Single files:** drop files on the window, or use File > Open file...:
   - a packed `item_proto` / `mob_proto` (any name) opens as a table with the folder's profile when it
@@ -68,7 +84,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
     the workspace; otherwise the names are saved into the tab's names file. The dropped file is never written.
 - File > Close closes every open file (asking first about unsaved changes) and leaves the window empty, as at start.
 - View > Edit panel (Ctrl+E, or the X at its top right) hides the row editor; double-click a row to open it again.
-- One tab per proto: sort by any column, search by vnum, range or name, filter with a `Where` line
+- One tab per proto: sort by any column, search by vnum, range or name (Edit > Find, Ctrl+F), filter with a `Where` line
   (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits.
 - The right panel edits the selected row: names, numbers, types and subtypes as lists, flags as chips.
   Duplicate, New row and Delete row are there too. Every change can be undone (Ctrl+Z / Ctrl+Y).

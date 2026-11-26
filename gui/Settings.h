@@ -10,8 +10,8 @@ namespace eterproto::gui {
 // %APPDATA%\EterProto\eterproto-gui.json; imgui.ini (table columns) lives next to it.
 struct Settings
 {
-    std::vector<std::string> recent;    // UTF-8 folder paths, newest first
-    std::map<std::string, std::string> recentProfiles; // folder -> the profile it last opened with
+    std::vector<std::string> recent;    // UTF-8 paths of folders and single files, newest first
+    std::map<std::string, std::string> recentProfiles; // folder or file -> the profile it last opened with
     std::map<std::string, std::string> recentCountries; // folder -> the country shown as LOCALE_NAME ("" = root names)
     std::vector<std::string> history;   // statements, newest first
     int width = 1400;
@@ -26,7 +26,9 @@ struct Settings
     static Settings Load();
     void Save() const;
 
-    void AddRecent(const std::string& folder, const std::string& profile = {});
+    void AddRecent(const std::string& path, const std::string& profile = {});
+    void RemoveRecent(const std::string& path);
+    void ClearRecent();
     void AddHistory(const std::string& statement);
 };
 

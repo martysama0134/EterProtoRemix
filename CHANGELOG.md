@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **GUI start screen:** with nothing open the window shows Open folder, Open file, New workspace and Unpack client
+  locales with what each does, and the recent folders and files (each with its profile, an X to remove it, Clear
+  recent). Single files opened by themselves are remembered too.
+- **GUI New workspace** (File menu, Ctrl+N): empty txt and names files of the picked profile and an `eterproto.json`
+  naming it, in a folder of your choice, opened for adding rows. Nothing already there is overwritten.
+- **GUI Pack, Export SQL, Pack from database** (Tools menu): what `eterproto-cli pack all`, `convert all --to sql` and
+  `convert all --from sql --to bin` do in the open folder, with the result in a window. Ctrl+P packs.
+- **GUI Copy rows:** Edit > Copy rows as txt lines / names lines / SQL, also on a row's right-click menu: the selected
+  rows to paste into another workspace or a tutorial.
+- **GUI:** Edit > Find works (it focuses the Search field, like Ctrl+F). The File menu has New workspace at the top, so
+  the items below it moved down one place.
+
 ## 2.0.0
 
 - **Profiles:** the built-in profiles are `r156` (standard, the default), `r199` (2024) and `r207` (2026), named by
