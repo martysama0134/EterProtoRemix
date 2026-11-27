@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.0
 
 - **A folder without `"schema"` uses the built-in profile its txt headers belong to** when they are not r156's (r199 or
   r207, told apart by the record size of a packed file there). Before, the txt the GUI saves next to a packed r199 /
