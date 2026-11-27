@@ -19,9 +19,11 @@ struct Workspace
     ProfileSearch search;
     std::string ref;          // what LoadProfileSchema gets: --schema, "schema", or builtin:<default>
     bool defaulted = false;   // no --schema and no "schema" anywhere
+    bool detected = false;    // defaulted, and the folder's txt headers picked a built-in other than the default
 };
 
-// Layers %USERPROFILE%, the exe folder, cwd, in and explicitConfig; schemaArg (--schema) wins over "schema".
+// Layers %USERPROFILE%, the exe folder, cwd, in and explicitConfig; schemaArg (--schema) wins over "schema". With
+// neither, the default built-in, or the built-in whose headers the txt files in `in` have when the default's don't.
 Workspace ResolveWorkspace(const std::filesystem::path& cwd, const std::filesystem::path& in,
     const std::optional<std::filesystem::path>& explicitConfig, const std::optional<std::string>& schemaArg);
 

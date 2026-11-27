@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A folder without `"schema"` uses the built-in profile its txt headers belong to** when they are not r156's (r199 or
+  r207, told apart by the record size of a packed file there). Before, the txt the GUI saves next to a packed r199 /
+  r207 file reopened as r156 with thousands of errors, and Export SQL / Pack refused. The CLI says which it picked.
+
 - **GUI:** type, subtype and flags columns are wide enough for the list arrow, so it no longer covers the value
   (columns saved narrower are widened once).
 - **GUI:** hovering a flag in a cell's list or in the edit panel says what it does in game (anti flags, item flags,

@@ -152,7 +152,10 @@ Structs are named by their record size; the year (or region) is only a hint:
 - Reading picks the layout by record size, so one profile reads every client its family knows; `pack` writes the
   profile's layout unless you choose another (below). `eterproto-cli profiles` lists them, `lint` shows the active one.
 - Pick one with `"schema": "r207"` in `eterproto.json` or `--schema r207`. A path works too
-  (`"schema": "schemas/mine.json"`), and `builtin:r156` always means the built-in copy.
+  (`"schema": "schemas/mine.json"`), and `builtin:r156` always means the built-in copy. With neither, a folder uses
+  `r156`, or the built-in whose headers its txt files have when r156's don't (r199 and r207 share theirs: the record
+  size of a packed `item_proto` / `mob_proto` there picks one). So the txt saved next to a packed r207 file reopen as
+  r207 in the GUI and the CLI.
 - **Your own profile:** a small file that extends a built-in and states only the differences, in a `schemas` folder next
   to `eterproto.json` (or next to the exe):
   ```json

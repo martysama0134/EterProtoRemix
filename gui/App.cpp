@@ -675,6 +675,8 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
                 list += (list.empty() ? "" : ", ") + country;
             saveMessage_ = "warning: \"countries\" in eterproto.json lists " + list + (missingCountries.size() == 1 ? ", which has" : ", which have") + " no folder here";
         }
+        else if (workspace.detected)
+            saveMessage_ = "opened with profile " + profile_.id.name + ": the txt headers are its (no eterproto.json names a profile)";
         settings_.AddRecent(PathToUtf8(file.empty() ? dir : file), profile_.id.name);
         settings_.Save();
         UpdateTitle();

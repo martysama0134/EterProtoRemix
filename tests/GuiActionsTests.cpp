@@ -10,6 +10,7 @@
 #include "Workspace.h"
 
 #include <eterproto/File.h>
+#include <eterproto/ProtoFile.h>
 
 #include <filesystem>
 #include <random>
@@ -66,6 +67,40 @@ TEST_CASE("A new workspace has the profile's empty txt and names files and opens
     }
     const auto workspace = eterproto::app::ResolveWorkspace(folder, folder, std::nullopt, std::nullopt);
     CHECK(eterproto::app::ResolveProfile(workspace.ref, workspace.search).name == "r207");
+}
+
+TEST_CASE("A folder that names no profile uses the built-in whose txt headers it has")
+{
+    const auto profileOf = [](const std::filesystem::path& folder) {
+        const auto workspace = eterproto::app::ResolveWorkspace(folder, folder, std::nullopt, std::nullopt);
+        CHECK(workspace.defaulted);
+        return std::make_pair(eterproto::app::ResolveProfile(workspace.ref, workspace.search).name, workspace.detected);
+    };
+    const auto r207 = eterproto::app::LoadProfileSchema("r207", {});
+    const auto r156 = eterproto::app::LoadProfileSchema("r156", {});
+
+    // Like the txt saved next to a packed item_proto: no eterproto.json. r199 and r207 have the same txt headers; the
+    // packed file's record size says which.
+    const auto& item207 = r207.GetProto("item");
+    for (const std::uint32_t stride : { 207u, 199u })
+    {
+        CAPTURE(stride);
+        const TempDir other;
+        REQUIRE(eterproto::WriteFile(other.Path() / "item_proto.txt", eterproto::app::RenderText(item207, {})));
+        eterproto::WriteBytes(other.Path() / "item_proto", eterproto::WriteItemProto({ 1, stride, std::vector<std::byte>(stride) }, item207.binary->key));
+        CHECK(profileOf(other.Path()) == std::make_pair("r" + std::to_string(stride), true));
+    }
+
+    const TempDir standard;
+    REQUIRE(eterproto::WriteFile(standard.Path() / "item_proto.txt", eterproto::app::RenderText(r156.GetProto("item"), {})));
+    CHECK(profileOf(standard.Path()) == std::make_pair(std::string("r156"), false));
+
+    // Headers of no profile, or no txt: the default, whose header errors then say what is wrong.
+    const TempDir unknown;
+    REQUIRE(eterproto::WriteFile(unknown.Path() / "item_proto.txt", "Vnum\tName\n1\tYang\n"));
+    CHECK(profileOf(unknown.Path()) == std::make_pair(std::string("r156"), false));
+    const TempDir empty;
+    CHECK(profileOf(empty.Path()) == std::make_pair(std::string("r156"), false));
 }
 
 TEST_CASE("A new workspace never overwrites a file that is already there")

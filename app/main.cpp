@@ -832,7 +832,8 @@ int wmain(int argc, wchar_t** argv)
         const auto schema = eterproto::app::LoadProfileSchema(ref, search, &profile);
         info.profile = &profile;
         if (info.defaulted && !options.json)
-            std::cerr << "using built-in profile " << eterproto::app::kDefaultProfile << " (no eterproto.json sets \"schema\")\n";
+            std::cerr << "using built-in profile " << profile.id.name
+                      << (workspace.detected ? " (the txt headers are its; no eterproto.json sets \"schema\")\n" : " (no eterproto.json sets \"schema\")\n");
         const auto label = profile.id.builtin ? profile.id.name : eterproto::PathToUtf8(profile.id.file.filename());
 
         if (options.command == Command::Lint)

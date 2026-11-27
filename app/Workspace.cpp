@@ -3,6 +3,7 @@
 #include "Subprocess.h"
 
 #include <eterproto/File.h>
+#include <eterproto/ProtoFile.h>
 #include <eterproto/Text.h>
 #include <eterproto/TextRow.h>
 
@@ -10,6 +11,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <span>
 #include <system_error>
 #include <vector>
 
@@ -29,6 +31,66 @@ std::filesystem::path UserProfileDir()
         return {};
     profile.resize(length);
     return profile;
+}
+
+namespace {
+
+// The built-in whose headers dir's txt files have, when the default's don't: a folder of r207 txt files saved from a
+// packed file (or written by another tool with the same headers) opens with r207 although no eterproto.json says so.
+std::optional<std::string> BuiltinByHeaders(const std::filesystem::path& dir)
+{
+    std::error_code ec;
+    if (dir.empty() || !std::filesystem::is_directory(dir, ec))
+        return std::nullopt;
+    const auto fits = [&](const std::string& name) {
+        const auto schema = LoadProfileSchema("builtin:" + name, {});
+        auto any = false;
+        for (const auto& proto : schema.Protos())
+        {
+            if (!std::filesystem::is_regular_file(dir / std::filesystem::path(std::u8string(proto.txtFile.begin(), proto.txtFile.end())), ec))
+                continue;
+            if (TextHeaderMismatch(proto, dir))
+                return false;
+            any = true;
+        }
+        return any;
+    };
+    const std::string fallback(kDefaultProfile);
+    if (fits(fallback))
+        return std::nullopt;
+    std::vector<std::string> fitting;
+    for (const auto& listing : ListProfiles({}))
+        if (listing.id.builtin && listing.id.name != fallback && fits(listing.id.name))
+            fitting.push_back(listing.id.name);
+    if (fitting.empty())
+        return std::nullopt;
+    // Several with the same headers (r199, r207): the one whose own struct has the record size of a packed file here.
+    if (fitting.size() > 1)
+        for (const auto& name : fitting)
+        {
+            const auto schema = LoadProfileSchema("builtin:" + name, {});
+            for (const auto& proto : schema.Protos())
+            {
+                if (!proto.binary || !proto.binary->layout)
+                    continue;
+                const auto content = ReadFile(dir / std::filesystem::path(std::u8string(proto.binary->file.begin(), proto.binary->file.end())));
+                if (!content)
+                    continue;
+                try
+                {
+                    const auto bytes = std::as_bytes(std::span(*content));
+                    const auto payload = proto.binary->container == Container::Item ? ReadItemProto(bytes, proto.binary->key) : ReadMobProto(bytes, proto.binary->key);
+                    if (payload.stride == proto.binary->layout->size)
+                        return name;
+                }
+                catch (const std::exception&)
+                {
+                }
+            }
+        }
+    return fitting.front();
+}
+
 }
 
 Workspace ResolveWorkspace(const std::filesystem::path& cwd, const std::filesystem::path& in,
@@ -51,6 +113,11 @@ Workspace ResolveWorkspace(const std::filesystem::path& cwd, const std::filesyst
         // The embedded copy, even when a schemas folder nearby has a file with that name.
         workspace.ref = "builtin:" + std::string(kDefaultProfile);
         workspace.defaulted = true;
+        if (const auto builtin = BuiltinByHeaders(in))
+        {
+            workspace.ref = "builtin:" + *builtin;
+            workspace.detected = true;
+        }
     }
     return workspace;
 }
