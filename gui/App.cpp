@@ -4,6 +4,7 @@
 #include "Fonts.h"
 #include "GridView.h"
 #include "IssuesPanel.h"
+#include "Theme.h"
 
 #include "Config.h"
 #include "Subprocess.h"
@@ -1229,6 +1230,13 @@ void App::DrawMenu()
         auto all = allCountries_;
         if (ImGui::MenuItem("All countries", nullptr, &all, !countries_.empty()))
             ShowAllCountries(all);
+        if (ImGui::BeginMenu("Theme"))
+        {
+            for (const auto& theme : Themes())
+                if (ImGui::MenuItem(theme.label, nullptr, settings_.theme == theme.id))
+                    UseTheme(theme);
+            ImGui::EndMenu();
+        }
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Tools"))
@@ -1254,6 +1262,15 @@ void App::DrawMenu()
     if (!tabs_.empty())
         DrawProfileAndCodepage();
     ImGui::EndMenuBar();
+}
+
+void App::UseTheme(const Theme& theme)
+{
+    ApplyTheme(theme);
+    if (settings_.theme == theme.id)
+        return;
+    settings_.theme = theme.id;
+    settings_.Save();
 }
 
 void App::ShowEditPanel(bool show)
@@ -1652,7 +1669,8 @@ void App::DrawStart()
     }
     const auto rowHeight = font * 2.6f;
     const auto wanted = rowHeight * static_cast<float>(std::max<std::size_t>(settings_.recent.size(), 1)) + style.WindowPadding.y * 2;
-    const auto listHeight = std::max(rowHeight, std::min(ImGui::GetContentRegionAvail().y - font * 3, wanted));
+    const auto themeBar = ImGui::GetFrameHeight() * 1.4f;
+    const auto listHeight = std::max(rowHeight, std::min(ImGui::GetContentRegionAvail().y - font * 4 - themeBar, wanted));
     ImGui::SetCursorPosX(left);
     ImGui::BeginChild("recent", { width, listHeight }, ImGuiChildFlags_Borders);
     if (settings_.recent.empty())
@@ -1703,6 +1721,43 @@ void App::DrawStart()
     ImGui::EndChild();
     ImGui::SetCursorPosX(left);
     ImGui::TextDisabled("Or drop a folder, a packed item_proto / mob_proto, their txt or a names file on the window.");
+
+    // Themes as swatches in their own colours, one click to switch (also View > Theme).
+    ImGui::Dummy({ 0, font * 0.5f });
+    const auto barTop = ImGui::GetCursorPosY();
+    ImGui::SetCursorPos({ left, barTop + (themeBar - ImGui::GetTextLineHeight()) * 0.5f });
+    ImGui::TextUnformatted("Theme");
+    ImGui::SetCursorPosY(barTop);
+    const auto themes = Themes();
+    const auto labelWidth = ImGui::CalcTextSize("Theme").x + gap;
+    const ImVec2 swatch((width - labelWidth - gap * static_cast<float>(themes.size() - 1)) / static_cast<float>(themes.size()), themeBar);
+    auto* const draw = ImGui::GetWindowDrawList();
+    for (std::size_t i = 0; i < themes.size(); ++i)
+    {
+        const auto& theme = themes[i];
+        ImGui::SameLine(left + labelWidth + static_cast<float>(i) * (swatch.x + gap));
+        ImGui::PushID(theme.id);
+        if (ImGui::InvisibleButton("##theme", swatch))
+            UseTheme(theme);
+        ImGui::PopID();
+        const auto min = ImGui::GetItemRectMin();
+        const auto max = ImGui::GetItemRectMax();
+        const auto rounding = style.FrameRounding + 3.0f;
+        const auto current = settings_.theme == theme.id;
+        draw->AddRectFilled(min, max, ImGui::GetColorU32(Rgb(theme.bg)), rounding);
+        // Its name in its text colour, then a field and the accent as they look in that theme.
+        const auto inset = swatch.y * 0.25f;
+        const auto textSize = ImGui::CalcTextSize(theme.label);
+        draw->AddText({ min.x + inset * 2, min.y + (swatch.y - textSize.y) * 0.5f }, ImGui::GetColorU32(Rgb(theme.text)), theme.label);
+        const auto accentWidth = swatch.y * 0.6f;
+        draw->AddRectFilled({ max.x - inset * 2 - accentWidth * 2.5f, min.y + inset }, { max.x - inset * 2 - accentWidth, max.y - inset }, ImGui::GetColorU32(Rgb(theme.frame)), 2.0f);
+        draw->AddRectFilled({ max.x - inset - accentWidth, min.y + inset }, { max.x - inset, max.y - inset }, ImGui::GetColorU32(Rgb(theme.accent)), 2.0f);
+        const auto hovered = ImGui::IsItemHovered();
+        if (current || hovered)
+            draw->AddRect(min, max, ImGui::GetColorU32(Rgb(theme.accent, current ? 1.0f : 0.6f)), rounding, 0, current ? 2.5f : 1.5f);
+        else
+            draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_Border), rounding);
+    }
     ImGui::EndChild();
 }
 
@@ -1981,7 +2036,7 @@ void App::DrawStatus()
     ImGui::SameLine(0, 30);
     const auto label = "check: " + std::to_string(errors) + " errors, " + std::to_string(warnings) + " warnings";
     if (errors)
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.45f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, IssueTextColour());
     if (ImGui::Selectable(label.c_str(), showIssues, ImGuiSelectableFlags_None, ImGui::CalcTextSize(label.c_str())))
         showIssues = !showIssues;
     if (errors)

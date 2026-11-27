@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **GUI: themes.** View > Theme and a row of swatches on the start screen switch at once between Dark (the default),
+  Slate, Amber and Light; the choice is remembered. Selected rows and red cells follow the theme.
+- **GUI:** the grey hints in empty fields (Search, Where, from / to) are lighter, so they read easily and still look
+  unlike typed text.
+
 - **A txt header with other column names no longer stops anything:** columns are read by position, so only another
   column count (a txt of another profile) stops `check`, `pack` and Export SQL; other names give one
   warning (`ITEM_VNUM~RANGE: read by position; the file's header calls it "Vnum"`). The count error reads

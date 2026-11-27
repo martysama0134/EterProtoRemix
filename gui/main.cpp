@@ -3,6 +3,7 @@
 #include "Automation.h"
 #include "Fonts.h"
 #include "Settings.h"
+#include "Theme.h"
 
 #include <imgui.h>
 #include <imgui_impl_dx11.h>
@@ -237,7 +238,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         iniPath = eterproto::PathToUtf8(eterproto::gui::Settings::Folder() / L"imgui.ini");
     }
     io.IniFilename = iniPath.empty() ? nullptr : iniPath.c_str();
-    ImGui::StyleColorsDark();
+    eterproto::gui::ApplyTheme(eterproto::gui::FindTheme(settings.theme));
     ImGui::GetStyle().ScaleAllSizes(scale);
     eterproto::gui::LoadFonts(io, scale);
     ImGui_ImplWin32_Init(window);

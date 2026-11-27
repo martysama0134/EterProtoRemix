@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "Theme.h"
 #include "TokenHelp.h"
 
 #include <imgui.h>
@@ -24,9 +25,6 @@ constexpr ImU32 kDirty = IM_COL32(200, 160, 40, 70);
 constexpr ImU32 kAdded = IM_COL32(60, 170, 90, 60);
 constexpr ImU32 kMissing = IM_COL32(200, 80, 80, 35);   // a country name taken from the root names or the Korean name
 constexpr ImU32 kFallbackText = IM_COL32(150, 150, 150, 255);
-constexpr ImU32 kIssueText = IM_COL32(255, 110, 110, 255);
-constexpr ImU32 kRowSelected = IM_COL32(66, 150, 250, 140);
-constexpr ImU32 kRowHovered = IM_COL32(66, 150, 250, 40);
 
 // Enum, subtype and flags columns: the current cell gets a list arrow at its right end.
 bool HasList(const ProtoTab& tab, std::size_t column)
@@ -644,9 +642,10 @@ void DrawGrid(App& app, ProtoTab& tab)
                     const auto label = (editing ? std::string() : text) + "##row";
                     // The default hover is brighter than the selection, so a row under the mouse looked selected:
                     // hover faint, selection strong.
-                    ImGui::PushStyleColor(ImGuiCol_Header, kRowSelected);
-                    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? kRowSelected : kRowHovered);
-                    ImGui::PushStyleColor(ImGuiCol_HeaderActive, kRowSelected);
+                    const auto rowSelected = RowSelectedColour();
+                    ImGui::PushStyleColor(ImGuiCol_Header, rowSelected);
+                    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? rowSelected : RowHoveredColour());
+                    ImGui::PushStyleColor(ImGuiCol_HeaderActive, rowSelected);
                     const auto clicked = ImGui::Selectable(label.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick);
                     ImGui::PopStyleColor(3);
                     if (clicked)
@@ -709,7 +708,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                     DrawEditor(app, tab, cellWidth - arrow);
                 else if (unknown || hasIssue || fallback)
                 {
-                    ImGui::PushStyleColor(ImGuiCol_Text, hasIssue || unknown ? kIssueText : kFallbackText);
+                    ImGui::PushStyleColor(ImGuiCol_Text, hasIssue || unknown ? ImGui::GetColorU32(IssueTextColour()) : kFallbackText);
                     ImGui::TextUnformatted(text.c_str());
                     ImGui::PopStyleColor();
                 }

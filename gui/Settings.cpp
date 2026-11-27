@@ -111,6 +111,8 @@ Settings Settings::Load()
             settings.maximized = maximized->Bool();
         if (const auto* const panel = document.Find("edit_panel"); panel && panel->IsBool())
             settings.editPanel = panel->Bool();
+        if (const auto* const theme = document.Find("theme"); theme && theme->IsString())
+            settings.theme = theme->String();
     }
     catch (const std::exception&)
     {
@@ -127,7 +129,7 @@ void Settings::Save() const
     std::error_code ignored;
     std::filesystem::create_directories(folder, ignored);
     std::string out = "{\n  \"width\": " + std::to_string(width) + ",\n  \"height\": " + std::to_string(height) + ",\n  \"maximized\": " + (maximized ? "true" : "false")
-        + ",\n  \"edit_panel\": " + (editPanel ? "true" : "false") + ",\n";
+        + ",\n  \"edit_panel\": " + (editPanel ? "true" : "false") + ",\n  \"theme\": " + Escape(theme) + ",\n";
     const auto list = [&out](const char* name, const std::vector<std::string>& items, bool last) {
         out += std::string("  \"") + name + "\": [";
         for (std::size_t i = 0; i < items.size(); ++i)

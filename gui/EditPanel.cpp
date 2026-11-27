@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "Theme.h"
 #include "TokenHelp.h"
 
 #include <eterproto/TextRow.h>
@@ -133,7 +134,7 @@ void EnumField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
     const auto preview = unknown ? unknown->front() + "  (not in the schema)" : app.Display(tab, row, column);
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (unknown)
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.43f, 0.43f, 1.0f));   // red like the grid
+        ImGui::PushStyleColor(ImGuiCol_Text, IssueTextColour());   // red like the grid
     const auto open = ImGui::BeginCombo(("##" + c.Name()).c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
     if (unknown)
         ImGui::PopStyleColor();
@@ -171,7 +172,7 @@ void SubTypeField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
     const auto preview = unknown ? unknown->front() + "  (not in the schema)" : app.Display(tab, row, column);
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (unknown)
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.43f, 0.43f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, IssueTextColour());
     const auto open = ImGui::BeginCombo(("##" + c.Name()).c_str(), preview.c_str(), ImGuiComboFlags_HeightLarge);
     if (unknown)
         ImGui::PopStyleColor();

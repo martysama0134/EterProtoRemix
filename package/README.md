@@ -53,7 +53,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales, with what each does,
   how to edit cells (in the grid, or in the grid + the edit panel), and the recent folders and files with their
   profile. Click one to open it; its X removes it from the list (the files stay), Clear recent empties it. File >
-  Recent has the same list.
+  Recent has the same list. Under it, the themes (Dark, Slate, Amber, Light) switch the colours with one click.
 - **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
   with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with Edit > New
   row (Insert). Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
@@ -99,6 +99,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
   lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
   choice.
+- View > Theme: Dark (the default), Slate (graphite and teal), Amber (warm dark and gold) or Light. Remembered.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step.
   Its Examples list has ready statements (weapon and armour VALUE0-VALUE5, item level requirement, prices, mob EXP

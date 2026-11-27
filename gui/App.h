@@ -26,6 +26,8 @@
 
 namespace eterproto::gui {
 
+struct Theme;
+
 inline constexpr std::size_t kNever = std::numeric_limits<std::size_t>::max();
 
 struct IssueLine
@@ -144,6 +146,8 @@ public:
     // The row editor on the right; hidden, the grid takes the whole width. Remembered in the GUI settings.
     bool EditPanelShown() const noexcept { return settings_.editPanel; }
     void ShowEditPanel(bool show);
+    // View > Theme and the start screen's swatches: applied at once and remembered in the GUI settings.
+    void UseTheme(const Theme& theme);
 
     // Country mode: the folder's country codes (empty: a plain folder) and the one shown as LOCALE_NAME (-1: the root
     // names). Country names are table columns after the proto's own.

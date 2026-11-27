@@ -18,6 +18,7 @@ struct Settings
     int height = 860;
     bool maximized = false;
     bool editPanel = false;             // the row editor on the right; cells are edited in the grid either way
+    std::string theme = "dark";         // Theme::id
 
     // Empty when there is nowhere to keep settings, or after DisableStorage().
     static std::filesystem::path Folder();
