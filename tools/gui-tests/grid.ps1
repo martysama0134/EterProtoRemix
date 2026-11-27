@@ -3,7 +3,7 @@
 # Checks: an enum cell's arrow lists its tokens and the filter's Enter picks one; a double-click edits a text cell; a
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
 # token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it; the Where builder and a cell's right-click
-# Filter narrow the rows; the Sort panel sorts by two columns.
+# Filter narrow the rows; the Sort panel sorts by two columns; LEVEL (items) filters and sorts.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -117,7 +117,7 @@ Expect 'item 14 ITEM_TYPE' $rows['14'][2] 'FOO'
 Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
 
-# Where built with the builder (Build... at 1095 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
+# Where built with the builder (Filter at 1083 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
 # ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
 # "SUB_TYPE != ARMOR_BODY" adds to it: the first row is then 9600, deleted and saved.
 $ws2 = Join-Path $work 'ws2'
@@ -125,9 +125,9 @@ New-Item -ItemType Directory -Force $ws2 | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws2
 Run-Steps 'builder' $ws2 @'
 frames 20
-move 1095 93
+move 1083 93
 frames 3
-click 1095 93
+click 1083 93
 frames 10
 move 205 119
 frames 3
@@ -174,7 +174,7 @@ $kept = [IO.File]::ReadAllLines((Join-Path $ws2 'item_proto.txt'), [Text.Encodin
 if ($kept -contains '9600') { throw 'item 9600 should be deleted (the first row of ITEM_TYPE = ITEM_ARMOR AND SUB_TYPE != ARMOR_BODY)' }
 if ($kept -notcontains '9001') { throw 'item 9001 should stay' }
 
-# Sort... (1144 93): ORDER BY ITEM_TYPE (column 200 119), + column (38 145) GOLD (200 145) switched to DESC (339 145),
+# Sort... (1140 93): ORDER BY ITEM_TYPE (column 200 119), + column (38 145) GOLD (200 145) switched to DESC (339 145),
 # Apply (95 171). The first row is then the ITEM_NONE with the most GOLD, 28530 (28531 and 28532 have as much and come
 # after it in file order): deleted and saved.
 $ws3 = Join-Path $work 'ws3'
@@ -182,9 +182,9 @@ New-Item -ItemType Directory -Force $ws3 | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws3
 Run-Steps 'sort' $ws3 @'
 frames 20
-move 1144 93
+move 1140 93
 frames 3
-click 1144 93
+click 1140 93
 frames 10
 move 200 119
 frames 3
@@ -227,6 +227,83 @@ close
 $kept = [IO.File]::ReadAllLines((Join-Path $ws3 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
 if ($kept -contains '28530') { throw 'item 28530 should be deleted (the first row of ITEM_TYPE ASC, GOLD DESC)' }
 if ($kept -notcontains '28531') { throw 'item 28531 should stay' }
+
+# LEVEL, the items' limit of type LEVEL, leads the builder's and the Sort panel's column lists. The builder's
+# LEVEL = 75 (value 600 119) leaves 180..189 first: 180 is deleted. Sort LEVEL DESC (339 119), Apply (95 145) puts
+# the level 120 items first, 360 first of them: deleted too.
+$ws4 = Join-Path $work 'ws4'
+New-Item -ItemType Directory -Force $ws4 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws4
+Run-Steps 'level-where' $ws4 @'
+frames 20
+move 1083 93
+frames 3
+click 1083 93
+frames 10
+move 205 119
+frames 3
+click 205 119
+frames 10
+type LEVEL
+key enter
+frames 5
+move 600 119
+frames 3
+click 600 119
+frames 3
+type 75
+frames 5
+move 120 145
+frames 3
+click 120 145
+frames 20
+shot {WORK}\11-level-where.png
+move 60 138
+frames 3
+click 60 138
+frames 5
+key ctrl+delete
+frames 10
+key ctrl+s
+frames 30
+close
+'@
+Run-Steps 'level-sort' $ws4 @'
+frames 20
+move 1140 93
+frames 3
+click 1140 93
+frames 10
+move 200 119
+frames 3
+click 200 119
+frames 10
+type LEVEL
+key enter
+frames 5
+move 339 119
+frames 3
+click 339 119
+frames 5
+move 95 145
+frames 3
+click 95 145
+frames 20
+shot {WORK}\12-level-sorted.png
+move 60 138
+frames 3
+click 60 138
+frames 5
+key ctrl+delete
+frames 10
+key ctrl+s
+frames 30
+close
+'@
+$kept = [IO.File]::ReadAllLines((Join-Path $ws4 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
+if ($kept -contains '180') { throw 'item 180 should be deleted (the first row of LEVEL = 75)' }
+if ($kept -contains '360') { throw 'item 360 should be deleted (the first row of LEVEL DESC)' }
+if ($kept -notcontains '181' -or $kept -notcontains '361') { throw 'items 181 and 361 should stay' }
 
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

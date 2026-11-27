@@ -1,6 +1,7 @@
 #include "ConditionBuilderView.h"
 
 #include "App.h"
+#include "Statement.h"
 #include "Theme.h"
 
 #include <eterproto/Text.h>
@@ -37,6 +38,18 @@ bool Numeric(Kind kind)
 // The column's own tokens when it has a fixed list, else the distinct values its live rows show.
 std::vector<std::string> Suggestions(const App& app, const ProtoTab& tab, std::size_t column)
 {
+    const auto& table = tab.Table();
+    if (column == app::kLevelColumn)
+    {
+        std::set<std::int64_t> levels;
+        for (std::size_t row = 0; row < table.Size(); ++row)
+            if (!table.Deleted(row))
+                levels.insert(app::ItemLevel(table, row));
+        std::vector<std::string> values;
+        for (const auto level : levels)
+            values.push_back(std::to_string(level));
+        return values;
+    }
     const auto& c = tab.proto->columns[column];
     std::vector<std::string> values;
     if ((c.kind == Kind::Enum || c.kind == Kind::Flags) && c.tokens)
@@ -47,7 +60,6 @@ std::vector<std::string> Suggestions(const App& app, const ProtoTab& tab, std::s
         return values;
     }
     std::set<std::string> seen;
-    const auto& table = tab.Table();
     for (std::size_t row = 0; row < table.Size() && seen.size() < kMaxSuggestions; ++row)
     {
         if (table.Deleted(row))
@@ -78,6 +90,8 @@ bool Contains(std::string_view text, std::string_view search)
 std::vector<std::size_t> BuilderColumns(const ProtoTab& tab)
 {
     std::vector<std::size_t> columns;
+    if (app::BuildColumn(*tab.proto, app::kLevelColumn))
+        columns.push_back(app::kLevelColumn);
     for (const auto column : tab.columns)
         if (column < tab.proto->columns.size())
             columns.push_back(column);
@@ -193,7 +207,15 @@ bool ColumnCombo(const char* id, const ProtoTab& tab, std::size_t& column, float
     const auto& proto = *tab.proto;
     auto picked = false;
     ImGui::SetNextItemWidth(width);
-    if (!ImGui::BeginCombo(id, column < proto.columns.size() ? proto.columns[column].Name().c_str() : "", ImGuiComboFlags_HeightLarge))
+    const auto level = column == app::kLevelColumn;
+    if (level)
+        ImGui::PushStyleColor(ImGuiCol_Text, AccentTextColour());
+    const auto open = ImGui::BeginCombo(id, app::BuildColumnName(proto, column).c_str(), ImGuiComboFlags_HeightLarge);
+    if (level)
+        ImGui::PopStyleColor();
+    if (level && !open && ImGui::IsItemHovered())
+        ImGui::SetTooltip("The item's level: the value of its LEVEL limit (LIMIT_TYPE / LIMIT_VALUE)");
+    if (!open)
         return false;
     static char search[64];
     if (ImGui::IsWindowAppearing())
@@ -205,10 +227,20 @@ bool ColumnCombo(const char* id, const ProtoTab& tab, std::size_t& column, float
     auto enter = ImGui::InputTextWithHint("##find", "search, Enter takes the first", search, sizeof search, ImGuiInputTextFlags_EnterReturnsTrue);
     for (const auto candidate : BuilderColumns(tab))
     {
-        const auto& name = proto.columns[candidate].Name();
+        const auto name = app::BuildColumnName(proto, candidate);
         if (!Contains(name, search))
             continue;
-        if (ImGui::Selectable(name.c_str(), candidate == column) || enter)
+        const auto isLevel = candidate == app::kLevelColumn;
+        if (isLevel)
+            ImGui::PushStyleColor(ImGuiCol_Text, AccentTextColour());
+        const auto selected = ImGui::Selectable(name.c_str(), candidate == column);
+        if (isLevel)
+        {
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("The item's level: the value of its LEVEL limit (LIMIT_TYPE / LIMIT_VALUE)");
+        }
+        if (selected || enter)
         {
             column = candidate;
             picked = true;
@@ -228,24 +260,26 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
     const auto columns = BuilderColumns(tab);
     if (columns.empty())
         return BuilderAction::None;
-    const auto firstColumn = tab.cell < proto.columns.size() ? tab.cell : columns.front();
+    // A new row starts on the current cell's column, else the first real one (LEVEL leads the list but isn't a default).
+    const auto firstReal = columns.front() == app::kLevelColumn && columns.size() > 1 ? columns[1] : columns.front();
+    const auto firstColumn = tab.cell < proto.columns.size() ? tab.cell : firstReal;
     if (state.parts.empty())
     {
         state.parts.emplace_back();
         state.parts.back().column = firstColumn;
-        ResetValues(state.parts.back(), proto.columns[firstColumn]);
+        ResetValues(state.parts.back(), *app::BuildColumn(proto, firstColumn));
     }
 
     std::size_t remove = state.parts.size();
     for (std::size_t i = 0; i < state.parts.size(); ++i)
     {
         auto& part = state.parts[i];
-        if (part.column >= proto.columns.size())
+        if (!app::BuildColumn(proto, part.column))
         {
             part.column = columns.front();
-            ResetValues(part, proto.columns[part.column]);
+            ResetValues(part, *app::BuildColumn(proto, part.column));
         }
-        const auto& column = proto.columns[part.column];
+        const auto& column = *app::BuildColumn(proto, part.column);
         ImGui::PushID(static_cast<int>(i));
         ImGui::Checkbox("##on", &part.on);
         if (ImGui::IsItemHovered())
@@ -265,13 +299,13 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
 
         ImGui::SameLine();
         if (ColumnCombo("##column", tab, part.column, 13 * em))
-            ResetValues(part, proto.columns[part.column]);
+            ResetValues(part, *app::BuildColumn(proto, part.column));
 
         ImGui::SameLine();
         ImGui::SetNextItemWidth(10 * em);
         if (ImGui::BeginCombo("##op", app::BuildOpLabel(part.op), ImGuiComboFlags_HeightLarge))
         {
-            for (const auto op : app::BuildOps(proto.columns[part.column]))
+            for (const auto op : app::BuildOps(*app::BuildColumn(proto, part.column)))
                 if (ImGui::Selectable(app::BuildOpLabel(op), op == part.op))
                     part.op = op;
             ImGui::EndCombo();
@@ -330,7 +364,7 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
     {
         app::BuildPart part;
         part.column = firstColumn;
-        ResetValues(part, proto.columns[firstColumn]);
+        ResetValues(part, *app::BuildColumn(proto, firstColumn));
         state.parts.push_back(part);
     }
 

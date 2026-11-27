@@ -54,6 +54,8 @@ struct UpdatePlan;
 // True when conditions on this proto may use LEVEL although it has no such column: an item's level is the value of
 // its first limit pair whose type is LEVEL. It can't be assigned.
 bool HasItemLevel(const Proto& proto);
+// That LEVEL for one row (0 when no limit is LEVEL).
+std::int64_t ItemLevel(const EditTable& table, std::size_t row);
 
 // A WHERE body bound to one table's columns and tokens. An empty condition matches every row.
 class Filter

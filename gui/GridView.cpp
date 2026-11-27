@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "Statement.h"
 #include "Theme.h"
 #include "TokenHelp.h"
 
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <numeric>
 #include <optional>
@@ -56,6 +58,51 @@ void Hatch(ImVec2 min, ImVec2 max)
     for (auto x = min.x - height; x < max.x; x += 6.0f)
         draw->AddLine({ x, max.y }, { x + height, min.y }, IM_COL32(140, 140, 140, 60));
     draw->PopClipRect();
+}
+
+enum class Icon
+{
+    Filter,
+    Sort,
+};
+
+// A button with a small drawn icon before its label (the font has no icon glyphs); pressed when clicked.
+bool IconButton(const char* id, const char* label, Icon icon, bool active)
+{
+    const auto& style = ImGui::GetStyle();
+    const auto em = ImGui::GetFontSize();
+    const auto side = std::floor(em * 0.8f);
+    const auto gap = style.ItemInnerSpacing.x;
+    const ImVec2 size{ style.FramePadding.x * 2 + side + gap + ImGui::CalcTextSize(label).x, ImGui::GetFrameHeight() };
+    if (active)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    const auto pressed = ImGui::Button(id, size);
+    if (active)
+        ImGui::PopStyleColor();
+
+    auto* const draw = ImGui::GetWindowDrawList();
+    const auto min = ImGui::GetItemRectMin();
+    const ImVec2 at{ min.x + style.FramePadding.x, min.y + std::floor((size.y - side) / 2) };
+    const auto text = ImGui::GetColorU32(ImGuiCol_Text);
+    const auto point = [&](float x, float y) { return ImVec2(at.x + x * side, at.y + y * side); };
+    if (icon == Icon::Filter)
+    {
+        // A funnel.
+        const ImVec2 funnel[] = { point(0, 0.05f), point(1, 0.05f), point(0.62f, 0.5f), point(0.62f, 1), point(0.38f, 0.82f), point(0.38f, 0.5f) };
+        draw->AddPolyline(funnel, IM_ARRAYSIZE(funnel), text, ImDrawFlags_Closed, 1.2f);
+    }
+    else
+    {
+        // A down arrow beside bars getting shorter.
+        const auto arrow = ImGui::GetColorU32(AccentTextColour());
+        draw->AddLine(point(0.2f, 0), point(0.2f, 0.9f), arrow, 1.4f);
+        draw->AddTriangleFilled(point(0, 0.65f), point(0.4f, 0.65f), point(0.2f, 1), arrow);
+        draw->AddLine(point(0.5f, 0.15f), point(1, 0.15f), text, 1.4f);
+        draw->AddLine(point(0.5f, 0.5f), point(0.85f, 0.5f), text, 1.4f);
+        draw->AddLine(point(0.5f, 0.85f), point(0.7f, 0.85f), text, 1.4f);
+    }
+    draw->AddText({ at.x + side + gap, min.y + style.FramePadding.y }, text, label);
+    return pressed;
 }
 
 // Rows of [on] [column] [ASC/DESC] [up] [down] [x]: edits sortDraft, Apply hands it to the grid's headers.
@@ -217,9 +264,7 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     ImGui::TextDisabled("Where");
     ImGui::SameLine();
     const auto counts = std::to_string(tab.view.size()) + " / " + std::to_string(tab.Table().LiveCount()) + " rows";
-    const char* const build = "Build...";
-    const char* const sortLabel = "Sort...";
-    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize(build).x + ImGui::CalcTextSize(sortLabel).x + 8 * em;
+    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize("Filter").x + ImGui::CalcTextSize("Sort").x + 10 * em;
     ImGui::SetNextItemWidth(-right);
     const auto bad = !tab.filterError.empty();
     if (bad)
@@ -233,28 +278,25 @@ void DrawFilterBar(App& app, ProtoTab& tab)
             ImGui::SetTooltip("%s", tab.filterError.c_str());
     }
     ImGui::SameLine();
-    if (tab.builder.open)
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-    const auto toggle = ImGui::Button(build);
-    if (tab.builder.open)
-        ImGui::PopStyleColor();
-    if (toggle)
+    if (IconButton("##filter", "Filter", Icon::Filter, tab.builder.open))
         tab.builder.open = !tab.builder.open;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Build the Where condition from lists: column, operator, values picked from the data");
     ImGui::SameLine();
-    if (tab.sortOpen)
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-    const auto sortToggle = ImGui::Button(sortLabel);
-    if (tab.sortOpen)
-        ImGui::PopStyleColor();
-    if (sortToggle)
+    if (IconButton("##sort", "Sort", Icon::Sort, tab.sortOpen))
     {
         tab.sortOpen = !tab.sortOpen;
         tab.sortDraft = tab.sort;
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Sort by several columns, each ascending or descending (Shift+click on headers does it too)");
+    {
+        // LEVEL has no header to show its arrow: the order is spelled out here.
+        std::string order;
+        for (const auto& key : tab.sort)
+            order += (order.empty() ? "" : ", ") + (key.column == app::kLevelColumn ? std::string("LEVEL") : app.ColumnName(tab, key.column)) + (key.descending ? " DESC" : " ASC");
+        ImGui::SetTooltip("Sort by several columns, each ascending or descending (Shift+click on headers does it too)%s%s",
+            order.empty() ? "" : "\nSorted by ", order.c_str());
+    }
     ImGui::SameLine();
     if (ImGui::Button("Clear"))
     {
@@ -302,6 +344,15 @@ void SortView(const App& app, ProtoTab& tab)
     std::vector<Key> keys;
     for (const auto& sort : tab.sort)
     {
+        if (sort.column == app::kLevelColumn)
+        {
+            auto& key = keys.emplace_back();
+            key.descending = sort.descending;
+            key.numbers.reserve(tab.view.size());
+            for (const auto row : tab.view)
+                key.numbers.push_back(static_cast<double>(app::ItemLevel(table, row)));
+            continue;
+        }
         if (sort.column >= table.ColumnCount())
             continue;
         const auto column = sort.column;
@@ -694,30 +745,49 @@ void DrawGrid(App& app, ProtoTab& tab)
     }
     ImGui::TableHeadersRow();
 
-    // The Sort panel's Apply goes through the headers, so their arrows show the sort and a header click replaces it.
+    // The Sort panel's Apply also sets the headers, so their arrows show the sort and a header click replaces it.
+    // LEVEL (items) has no header: the panel's keys are kept as they are rather than read back from the headers.
+    auto fromPanel = false;
     if (tab.sortPending)
     {
         tab.sortPending = false;
+        fromPanel = true;
+        tab.sort.clear();
         auto append = false;
         for (const auto& key : tab.sortDraft)
         {
-            const auto at = std::find(tab.columns.begin(), tab.columns.end(), key.column);
-            if (!key.on || at == tab.columns.end())
+            if (!key.on)
                 continue;
+            if (key.column == app::kLevelColumn)
+            {
+                if (app::HasItemLevel(*tab.proto))
+                    tab.sort.push_back(key);
+                continue;
+            }
+            const auto at = std::find(tab.columns.begin(), tab.columns.end(), key.column);
+            if (at == tab.columns.end())
+                continue;
+            tab.sort.push_back(key);
             ImGui::TableSetColumnSortDirection(static_cast<int>(at - tab.columns.begin()), key.descending ? ImGuiSortDirection_Descending : ImGuiSortDirection_Ascending, append);
             append = true;
         }
         if (!append)
             ImGui::TableSetColumnSortDirection(0, ImGuiSortDirection_Ascending, false);
     }
-    if (auto* const specs = ImGui::TableGetSortSpecs(); specs && specs->SpecsDirty)
+    auto* const specs = ImGui::TableGetSortSpecs();
+    const auto headersChanged = specs && specs->SpecsDirty;
+    if (headersChanged)
     {
-        tab.sort.clear();
-        for (int i = 0; i < specs->SpecsCount; ++i)
-            tab.sort.push_back({ static_cast<std::size_t>(specs->Specs[i].ColumnUserID), specs->Specs[i].SortDirection == ImGuiSortDirection_Descending });
+        if (!fromPanel)
+        {
+            tab.sort.clear();
+            for (int i = 0; i < specs->SpecsCount; ++i)
+                tab.sort.push_back({ static_cast<std::size_t>(specs->Specs[i].ColumnUserID), specs->Specs[i].SortDirection == ImGuiSortDirection_Descending });
+        }
         specs->SpecsDirty = false;
-        app.RefreshView(tab);
     }
+    if (fromPanel || headersChanged)
+        app.RefreshView(tab);
     GridKeys(app, tab, focused);
 
     const auto lineHeight = ImGui::GetTextLineHeight();

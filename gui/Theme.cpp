@@ -109,4 +109,9 @@ ImVec4 IssueTextColour()
     return g_current->light ? ImVec4(0.78f, 0.12f, 0.12f, 1.0f) : ImVec4(1.0f, 0.43f, 0.43f, 1.0f);
 }
 
+ImVec4 AccentTextColour()
+{
+    return Accent(1.0f);
+}
+
 }

@@ -38,7 +38,8 @@ enum class BuilderAction
     Add,
 };
 
-// A combo of the tab's own columns with a search field (Enter takes the first match). True when one was picked.
+// A combo of the tab's own columns with a search field (Enter takes the first match), led by LEVEL on items
+// (app::kLevelColumn, in the accent colour). True when one was picked.
 bool ColumnCombo(const char* id, const ProtoTab& tab, std::size_t& column, float width);
 
 // Rows of [on] [AND/OR] [column] [operator] [value ...] and the buttons under them. built receives the condition when

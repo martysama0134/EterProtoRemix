@@ -86,15 +86,17 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - File > Close closes every open file (asking first about unsaved changes) and leaves the window empty, as at start.
 - One tab per proto: sort by any column, search by vnum, range or name (Edit > Find, Ctrl+F), filter with a `Where` line
   (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits.
-- **Build...** at the end of the Where line opens the condition builder, for those who'd rather not type it: rows of
+- **Filter** at the end of the Where line opens the condition builder, for those who'd rather not type it: rows of
   column, operator (`=`, `<`, contains, begins with, is empty, is between, is in list, has...: only those the column
   can run) and value. The `...` after a value lists the column's tokens or the values its rows have, with a search
   (Enter takes the first); for "is in list" tick several. Rows join with AND or OR (click to switch), and an unticked
   row is left out. It shows the condition and how many rows match; Set as Where replaces the Where line, Add to Where
   adds to it with AND. Right-click a cell > Filter adds a condition on its value (`ITEM_TYPE = ITEM_WEAPON`,
   `AI_FLAG HAS AGGR`, `GOLD >= 100`...).
-- **Sort by several columns:** Shift+click more headers, or Sort... next to Build...: rows of column and ASC / DESC,
+- **Sort by several columns:** Shift+click more headers, or Sort next to Filter: rows of column and ASC / DESC,
   moved up and down with the arrows, unticked to leave one out; Apply sorts the grid (the headers show the order).
+- Items have no LEVEL column, but the builder and the Sort panel list **LEVEL** first (in the accent colour): the
+  value of the item's LEVEL limit, 0 when it has none.
 - Edit cells in the grid, as in a database tool: click a cell, then double-click it, press Enter or F2, or just type
   (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
   puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens

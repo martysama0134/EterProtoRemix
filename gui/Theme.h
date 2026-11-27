@@ -27,6 +27,8 @@ ImU32 RowSelectedColour();
 ImU32 RowHoveredColour();
 // Unknown tokens and cells with issues: light red on dark themes, darker on the light one.
 ImVec4 IssueTextColour();
+// Text set apart without meaning trouble: the builder's LEVEL, the Sort icon's arrow.
+ImVec4 AccentTextColour();
 
 ImVec4 Rgb(unsigned rgb, float alpha = 1.0f);
 

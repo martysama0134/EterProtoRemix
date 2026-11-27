@@ -46,6 +46,13 @@ struct BuildPart
     std::string value2;      // the upper bound of Between / NotBetween
 };
 
+// Items have no LEVEL column, but conditions take LEVEL (HasItemLevel): the builder and the grid's sort list it as
+// this column.
+inline constexpr std::size_t kLevelColumn = kNoColumn - 1;
+// The column a part names: the proto's own, or a number column named LEVEL for kLevelColumn on items; null otherwise.
+const Column* BuildColumn(const Proto& proto, std::size_t column);
+std::string BuildColumnName(const Proto& proto, std::size_t column);
+
 // The operators that column's kind can run, in menu order.
 std::vector<BuildOp> BuildOps(const Column& column);
 const char* BuildOpLabel(BuildOp op);

@@ -153,6 +153,55 @@ TEST_CASE("A condition adds to a WHERE line or a statement with AND, in parenthe
     CHECK(AddWhere("update mob set EXP = 1 where LEVEL < 3", "VNUM = 1") == "update mob set EXP = 1 where LEVEL < 3 AND VNUM = 1");
 }
 
+TEST_CASE("Items get a LEVEL column in the builder: the value of their LEVEL limit")
+{
+    using eterproto::app::kLevelColumn;
+    const auto& item = Reference().GetProto("item");
+    const auto* level = eterproto::app::BuildColumn(item, kLevelColumn);
+    REQUIRE(level);
+    CHECK(level->Name() == "LEVEL");
+    CHECK(level->kind == eterproto::Kind::Number);
+    CHECK(eterproto::app::BuildColumnName(item, kLevelColumn) == "LEVEL");
+    CHECK(eterproto::app::BuildColumnName(item, Col(item, "GOLD")) == "GOLD");
+    // Mobs have a real LEVEL column, so no extra one.
+    const auto& mob = Reference().GetProto("mob");
+    CHECK_FALSE(eterproto::app::BuildColumn(mob, kLevelColumn));
+    CHECK(eterproto::app::BuildColumn(mob, Col(mob, "LEVEL")) == &mob.columns[Col(mob, "LEVEL")]);
+
+    const auto type0 = Col(item, "LIMIT_TYPE0");
+    const auto value0 = Col(item, "LIMIT_VALUE0");
+    std::vector<eterproto::Row> rows;
+    for (const auto& [vnum, value] : { std::pair{ 10, 30 }, std::pair{ 20, 75 }, std::pair{ 30, 0 } })
+    {
+        auto row = item.MakeRow();
+        row[item.key].number = vnum;
+        if (value)
+        {
+            row[type0].number = Token(item, type0, "LEVEL");
+            row[value0].number = value;
+        }
+        rows.push_back(row);
+    }
+    eterproto::app::EditTable table(item);
+    table.Load(rows, {});
+    CHECK(eterproto::app::ItemLevel(table, 1) == 75);
+    CHECK(eterproto::app::ItemLevel(table, 2) == 0);
+
+    BuildPart part;
+    part.column = kLevelColumn;
+    part.op = BuildOp::Between;
+    part.value = "20";
+    part.value2 = "80";
+    const auto text = eterproto::app::BuildCondition(item, part);
+    REQUIRE(text);
+    CHECK(*text == "LEVEL BETWEEN 20 AND 80");
+    CHECK(Matches(table, *text) == std::vector<std::int64_t>{ 10, 20 });
+    part.value = "high";
+    CHECK_FALSE(eterproto::app::BuildCondition(item, part));
+    part.column = kLevelColumn;
+    CHECK_FALSE(eterproto::app::BuildCondition(mob, part));
+}
+
 TEST_CASE("A cell's right-click offers conditions on its shown value")
 {
     const auto& mob = Reference().GetProto("mob");

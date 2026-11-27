@@ -1070,7 +1070,7 @@ std::string KeyText(const EditTable& table, std::size_t row)
 double ColumnNumber(const EditTable& table, std::size_t row, std::size_t column)
 {
     if (column == kItemLevel)
-        return ItemLevel(table, row);
+        return detail::ItemLevel(table, row);
     const auto& value = table.At(row)[column];
     return SchemaColumn(table.Schema(), column).kind == Kind::Real ? static_cast<double>(value.real) : static_cast<double>(value.number);
 }
@@ -1488,6 +1488,11 @@ void Update::Apply(EditTable& table, const Preview& preview) const
 bool HasItemLevel(const Proto& proto)
 {
     return !detail::LevelLimits(proto).empty();
+}
+
+std::int64_t ItemLevel(const EditTable& table, std::size_t row)
+{
+    return static_cast<std::int64_t>(detail::ItemLevel(table, row));
 }
 
 std::vector<StatementExample> StatementExamples(const EditTable& table, const Codepages& codepages)

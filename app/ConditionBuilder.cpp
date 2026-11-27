@@ -1,5 +1,6 @@
 #include "ConditionBuilder.h"
 
+#include "Statement.h"
 #include "StatementText.h"
 
 #include <eterproto/Text.h>
@@ -112,6 +113,27 @@ std::optional<std::string> Pattern(std::string_view value, BuildOp op)
 
 }
 
+const Column* BuildColumn(const Proto& proto, std::size_t column)
+{
+    if (column < proto.columns.size())
+        return &proto.columns[column];
+    if (column != kLevelColumn || !HasItemLevel(proto))
+        return nullptr;
+    static const Column level = [] {
+        Column c;
+        c.label = "LEVEL";
+        c.field = "level";
+        return c;
+    }();
+    return &level;
+}
+
+std::string BuildColumnName(const Proto& proto, std::size_t column)
+{
+    const auto* c = BuildColumn(proto, column);
+    return c ? c->Name() : std::string();
+}
+
 std::vector<BuildOp> BuildOps(const Column& column)
 {
     using enum BuildOp;
@@ -176,13 +198,14 @@ int BuildOpValues(BuildOp op)
 
 std::optional<std::string> BuildCondition(const Proto& proto, const BuildPart& part)
 {
-    if (part.column >= proto.columns.size())
+    const auto* found = BuildColumn(proto, part.column);
+    if (!found)
         return std::nullopt;
-    const auto& column = proto.columns[part.column];
+    const auto& column = *found;
     const auto ops = BuildOps(column);
     if (std::find(ops.begin(), ops.end(), part.op) == ops.end())
         return std::nullopt;
-    const auto ref = ColumnRef(proto, part.column);
+    const auto ref = part.column == kLevelColumn ? std::string("LEVEL") : ColumnRef(proto, part.column);
     const auto one = [&]() { return Literal(column, part.value); };
 
     switch (part.op)
