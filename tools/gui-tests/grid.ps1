@@ -3,7 +3,7 @@
 # Checks: an enum cell's arrow lists its tokens and the filter's Enter picks one; a double-click edits a text cell; a
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
 # token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it; the Where builder and a cell's right-click
-# Filter narrow the rows.
+# Filter narrow the rows; the Sort panel sorts by two columns.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -117,7 +117,7 @@ Expect 'item 14 ITEM_TYPE' $rows['14'][2] 'FOO'
 Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
 
-# Where built with the builder (Build... at 1157 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
+# Where built with the builder (Build... at 1095 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
 # ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
 # "SUB_TYPE != ARMOR_BODY" adds to it: the first row is then 9600, deleted and saved.
 $ws2 = Join-Path $work 'ws2'
@@ -125,9 +125,9 @@ New-Item -ItemType Directory -Force $ws2 | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws2
 Run-Steps 'builder' $ws2 @'
 frames 20
-move 1157 93
+move 1095 93
 frames 3
-click 1157 93
+click 1095 93
 frames 10
 move 205 119
 frames 3
@@ -173,6 +173,60 @@ close
 $kept = [IO.File]::ReadAllLines((Join-Path $ws2 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
 if ($kept -contains '9600') { throw 'item 9600 should be deleted (the first row of ITEM_TYPE = ITEM_ARMOR AND SUB_TYPE != ARMOR_BODY)' }
 if ($kept -notcontains '9001') { throw 'item 9001 should stay' }
+
+# Sort... (1144 93): ORDER BY ITEM_TYPE (column 200 119), + column (38 145) GOLD (200 145) switched to DESC (339 145),
+# Apply (95 171). The first row is then the ITEM_NONE with the most GOLD, 28530 (28531 and 28532 have as much and come
+# after it in file order): deleted and saved.
+$ws3 = Join-Path $work 'ws3'
+New-Item -ItemType Directory -Force $ws3 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws3
+Run-Steps 'sort' $ws3 @'
+frames 20
+move 1144 93
+frames 3
+click 1144 93
+frames 10
+move 200 119
+frames 3
+click 200 119
+frames 10
+type ITEM_TYPE
+key enter
+frames 5
+move 38 145
+frames 3
+click 38 145
+frames 5
+move 200 145
+frames 3
+click 200 145
+frames 10
+type GOLD
+key enter
+frames 5
+move 339 145
+frames 3
+click 339 145
+frames 5
+shot {WORK}\9-sort-panel.png
+move 95 171
+frames 3
+click 95 171
+frames 20
+shot {WORK}\10-sorted.png
+move 60 138
+frames 3
+click 60 138
+frames 5
+key ctrl+delete
+frames 10
+key ctrl+s
+frames 30
+close
+'@
+$kept = [IO.File]::ReadAllLines((Join-Path $ws3 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
+if ($kept -contains '28530') { throw 'item 28530 should be deleted (the first row of ITEM_TYPE ASC, GOLD DESC)' }
+if ($kept -notcontains '28531') { throw 'item 28531 should stay' }
 
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

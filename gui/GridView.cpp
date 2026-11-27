@@ -58,6 +58,56 @@ void Hatch(ImVec2 min, ImVec2 max)
     draw->PopClipRect();
 }
 
+// Rows of [on] [column] [ASC/DESC] [up] [down] [x]: edits sortDraft, Apply hands it to the grid's headers.
+void DrawSortPanel(ProtoTab& tab)
+{
+    const auto em = ImGui::GetFontSize();
+    auto& keys = tab.sortDraft;
+    std::size_t remove = keys.size();
+    std::size_t up = keys.size();
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+        auto& key = keys[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::Checkbox("##on", &key.on);
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled(i == 0 ? "ORDER BY" : "THEN BY");
+        ImGui::SameLine(6 * em);
+        ColumnCombo("##column", tab, key.column, 13 * em);
+        ImGui::SameLine();
+        if (ImGui::Button(key.descending ? "DESC" : "ASC", { 3.5f * em, 0 }))
+            key.descending = !key.descending;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Click to switch ascending / descending");
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##up", ImGuiDir_Up) && i > 0)
+            up = i;
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##down", ImGuiDir_Down) && i + 1 < keys.size())
+            up = i + 1;
+        ImGui::SameLine();
+        if (ImGui::Button("x"))
+            remove = i;
+        ImGui::PopID();
+    }
+    if (up < keys.size())
+        std::swap(keys[up - 1], keys[up]);
+    if (remove < keys.size())
+        keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(remove));
+    if (ImGui::Button("+ column"))
+        keys.push_back({ tab.cell < tab.proto->columns.size() ? tab.cell : tab.columns.front(), false, true });
+    ImGui::SameLine();
+    if (ImGui::Button("Apply"))
+    {
+        tab.sortPending = true;
+        tab.sortOpen = false;
+    }
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("The first column sorts first; the next ones order rows that are equal on it.");
+}
+
 // The Where line from the builder or a cell's Filter menu; a condition longer than the line holds is not cut short.
 void SetWhere(ProtoTab& tab, const std::string& where)
 {
@@ -168,7 +218,8 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     ImGui::SameLine();
     const auto counts = std::to_string(tab.view.size()) + " / " + std::to_string(tab.Table().LiveCount()) + " rows";
     const char* const build = "Build...";
-    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize(build).x + 6 * em;
+    const char* const sortLabel = "Sort...";
+    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize(build).x + ImGui::CalcTextSize(sortLabel).x + 8 * em;
     ImGui::SetNextItemWidth(-right);
     const auto bad = !tab.filterError.empty();
     if (bad)
@@ -191,6 +242,19 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         tab.builder.open = !tab.builder.open;
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Build the Where condition from lists: column, operator, values picked from the data");
+    ImGui::SameLine();
+    if (tab.sortOpen)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    const auto sortToggle = ImGui::Button(sortLabel);
+    if (tab.sortOpen)
+        ImGui::PopStyleColor();
+    if (sortToggle)
+    {
+        tab.sortOpen = !tab.sortOpen;
+        tab.sortDraft = tab.sort;
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Sort by several columns, each ascending or descending (Shift+click on headers does it too)");
     ImGui::SameLine();
     if (ImGui::Button("Clear"))
     {
@@ -217,38 +281,60 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         }
         ImGui::Separator();
     }
+    if (tab.sortOpen)
+    {
+        DrawSortPanel(tab);
+        ImGui::Separator();
+    }
 }
 
 void SortView(const App& app, ProtoTab& tab)
 {
-    if (tab.sortColumn < 0 || static_cast<std::size_t>(tab.sortColumn) >= tab.Table().ColumnCount())
-        return;
-    const auto column = static_cast<std::size_t>(tab.sortColumn);
-    const auto kind = app.ColumnOf(tab, column).kind;
+    // One value list per key, compared key by key.
+    struct Key
+    {
+        bool byText = false;
+        bool descending = false;
+        std::vector<std::string> texts;
+        std::vector<double> numbers;
+    };
     const auto& table = tab.Table();
-    const auto byText = kind == Kind::Text || kind == Kind::LocaleName || kind == Kind::Flags;
-
-    std::vector<std::string> texts;
-    std::vector<double> numbers;
+    std::vector<Key> keys;
+    for (const auto& sort : tab.sort)
+    {
+        if (sort.column >= table.ColumnCount())
+            continue;
+        const auto column = sort.column;
+        const auto kind = app.ColumnOf(tab, column).kind;
+        auto& key = keys.emplace_back();
+        key.byText = kind == Kind::Text || kind == Kind::LocaleName || kind == Kind::Flags;
+        key.descending = sort.descending;
+        if (key.byText)
+        {
+            key.texts.reserve(tab.view.size());
+            for (const auto row : tab.view)
+                key.texts.push_back(app.Display(tab, row, column));
+        }
+        else
+        {
+            key.numbers.reserve(tab.view.size());
+            for (const auto row : tab.view)
+                key.numbers.push_back(kind == Kind::Real ? table.At(row)[column].real : static_cast<double>(table.At(row)[column].number));
+        }
+    }
+    if (keys.empty())
+        return;
     std::vector<std::size_t> order(tab.view.size());
     std::iota(order.begin(), order.end(), std::size_t{ 0 });
-    if (byText)
-    {
-        texts.reserve(tab.view.size());
-        for (const auto row : tab.view)
-            texts.push_back(app.Display(tab, row, column));
-    }
-    else
-    {
-        numbers.reserve(tab.view.size());
-        for (const auto row : tab.view)
-            numbers.push_back(kind == Kind::Real ? table.At(row)[column].real : static_cast<double>(table.At(row)[column].number));
-    }
-    const auto descending = tab.sortDescending;
     std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-        if (byText)
-            return descending ? texts[b] < texts[a] : texts[a] < texts[b];
-        return descending ? numbers[b] < numbers[a] : numbers[a] < numbers[b];
+        for (const auto& key : keys)
+        {
+            const auto less = key.byText ? key.texts[a] < key.texts[b] : key.numbers[a] < key.numbers[b];
+            const auto greater = key.byText ? key.texts[b] < key.texts[a] : key.numbers[b] < key.numbers[a];
+            if (less || greater)
+                return key.descending ? greater : less;
+        }
+        return false;
     });
     std::vector<std::size_t> sorted;
     sorted.reserve(order.size());
@@ -591,7 +677,7 @@ void DrawGrid(App& app, ProtoTab& tab)
         if (ImGui::Button("New row (Insert)"))
             app.Guard([&] { app.NewRow(tab); });
     }
-    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable | ImGuiTableFlags_Sortable
+    constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortMulti
         | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
     const auto columnCount = static_cast<int>(tab.columns.size());
     if (columnCount == 0 || !ImGui::BeginTable(("grid_" + proto.name).c_str(), columnCount, flags))
@@ -608,10 +694,27 @@ void DrawGrid(App& app, ProtoTab& tab)
     }
     ImGui::TableHeadersRow();
 
+    // The Sort panel's Apply goes through the headers, so their arrows show the sort and a header click replaces it.
+    if (tab.sortPending)
+    {
+        tab.sortPending = false;
+        auto append = false;
+        for (const auto& key : tab.sortDraft)
+        {
+            const auto at = std::find(tab.columns.begin(), tab.columns.end(), key.column);
+            if (!key.on || at == tab.columns.end())
+                continue;
+            ImGui::TableSetColumnSortDirection(static_cast<int>(at - tab.columns.begin()), key.descending ? ImGuiSortDirection_Descending : ImGuiSortDirection_Ascending, append);
+            append = true;
+        }
+        if (!append)
+            ImGui::TableSetColumnSortDirection(0, ImGuiSortDirection_Ascending, false);
+    }
     if (auto* const specs = ImGui::TableGetSortSpecs(); specs && specs->SpecsDirty)
     {
-        tab.sortColumn = specs->SpecsCount > 0 ? static_cast<int>(specs->Specs[0].ColumnUserID) : -1;
-        tab.sortDescending = specs->SpecsCount > 0 && specs->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+        tab.sort.clear();
+        for (int i = 0; i < specs->SpecsCount; ++i)
+            tab.sort.push_back({ static_cast<std::size_t>(specs->Specs[i].ColumnUserID), specs->Specs[i].SortDirection == ImGuiSortDirection_Descending });
         specs->SpecsDirty = false;
         app.RefreshView(tab);
     }

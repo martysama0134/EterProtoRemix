@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **GUI: sort by several columns.** Shift+click more headers, or Sort... on the Where line: ORDER BY / THEN BY rows
+  with ASC / DESC, up / down arrows and a tick each; Apply sorts the grid and the headers show the order.
+
 - **GUI: condition builder.** Build... at the end of the Where line (and Where... in Mass update) builds the condition
   from lists: column, an operator that column can run (contains, begins with, is empty, is between, is in list,
   has...) and values picked from the column's tokens or the values its rows have. Each row can be unticked or joined

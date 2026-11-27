@@ -42,6 +42,14 @@ struct IssueLine
     bool live = false;                // from an edit in this session, not from loading
 };
 
+// One key of the grid's sort; the first sorts first.
+struct SortKey
+{
+    std::size_t column = 0;   // table column
+    bool descending = false;
+    bool on = true;           // the Sort panel's tick
+};
+
 struct ProtoTab
 {
     const Proto* proto = nullptr;
@@ -54,8 +62,10 @@ struct ProtoTab
     std::size_t cell = kNoColumn;        // the grid's current cell: its table column in the current row
     std::vector<char> selected;          // per row
     std::size_t anchor = kNoColumn;      // shift-click anchor
-    int sortColumn = -1;
-    bool sortDescending = false;
+    std::vector<SortKey> sort;           // as the headers show it: a click sorts by one column, Shift+click adds one
+    bool sortOpen = false;               // the Sort panel under the Where line
+    std::vector<SortKey> sortDraft;      // what the panel edits until Apply
+    bool sortPending = false;            // Apply: the grid takes sortDraft into its headers on the next frame
     bool scrollToCurrent = false;
     bool followCurrent = false;          // arrow keys: scroll just enough to show the current cell
 

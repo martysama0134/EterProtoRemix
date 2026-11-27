@@ -560,7 +560,7 @@ void App::ApplyColumns()
     {
         tab.columns = ShownColumns(tab);
         tab.groups.clear();
-        tab.sortColumn = -1;
+        tab.sort.clear();
         tab.filterDirty = true;
     }
 }

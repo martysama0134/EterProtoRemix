@@ -187,6 +187,40 @@ void DrawValueList(BuilderState& state)
 
 }
 
+bool ColumnCombo(const char* id, const ProtoTab& tab, std::size_t& column, float width)
+{
+    // A search field, since a mob has about a hundred columns.
+    const auto& proto = *tab.proto;
+    auto picked = false;
+    ImGui::SetNextItemWidth(width);
+    if (!ImGui::BeginCombo(id, column < proto.columns.size() ? proto.columns[column].Name().c_str() : "", ImGuiComboFlags_HeightLarge))
+        return false;
+    static char search[64];
+    if (ImGui::IsWindowAppearing())
+    {
+        search[0] = 0;
+        ImGui::SetKeyboardFocusHere();
+    }
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    auto enter = ImGui::InputTextWithHint("##find", "search, Enter takes the first", search, sizeof search, ImGuiInputTextFlags_EnterReturnsTrue);
+    for (const auto candidate : BuilderColumns(tab))
+    {
+        const auto& name = proto.columns[candidate].Name();
+        if (!Contains(name, search))
+            continue;
+        if (ImGui::Selectable(name.c_str(), candidate == column) || enter)
+        {
+            column = candidate;
+            picked = true;
+            if (enter)
+                ImGui::CloseCurrentPopup();
+            enter = false;
+        }
+    }
+    ImGui::EndCombo();
+    return picked;
+}
+
 BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state, std::string& built, const char* replaceLabel, const char* addLabel)
 {
     const auto& proto = *tab.proto;
@@ -229,35 +263,9 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
         if (i != 0 && ImGui::IsItemHovered())
             ImGui::SetTooltip("Click to switch AND / OR (AND binds first, as in SQL)");
 
-        // Column, with a search field since a mob has about a hundred.
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(13 * em);
-        if (ImGui::BeginCombo("##column", column.Name().c_str(), ImGuiComboFlags_HeightLarge))
-        {
-            static char search[64];
-            if (ImGui::IsWindowAppearing())
-            {
-                search[0] = 0;
-                ImGui::SetKeyboardFocusHere();
-            }
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            auto enter = ImGui::InputTextWithHint("##find", "search, Enter takes the first", search, sizeof search, ImGuiInputTextFlags_EnterReturnsTrue);
-            for (const auto candidate : columns)
-            {
-                const auto& name = proto.columns[candidate].Name();
-                if (!Contains(name, search))
-                    continue;
-                if (ImGui::Selectable(name.c_str(), candidate == part.column) || enter)
-                {
-                    part.column = candidate;
-                    ResetValues(part, proto.columns[candidate]);
-                    if (enter)
-                        ImGui::CloseCurrentPopup();
-                    enter = false;
-                }
-            }
-            ImGui::EndCombo();
-        }
+        if (ColumnCombo("##column", tab, part.column, 13 * em))
+            ResetValues(part, proto.columns[part.column]);
 
         ImGui::SameLine();
         ImGui::SetNextItemWidth(10 * em);

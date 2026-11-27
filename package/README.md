@@ -93,6 +93,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   row is left out. It shows the condition and how many rows match; Set as Where replaces the Where line, Add to Where
   adds to it with AND. Right-click a cell > Filter adds a condition on its value (`ITEM_TYPE = ITEM_WEAPON`,
   `AI_FLAG HAS AGGR`, `GOLD >= 100`...).
+- **Sort by several columns:** Shift+click more headers, or Sort... next to Build...: rows of column and ASC / DESC,
+  moved up and down with the arrows, unticked to leave one out; Apply sorts the grid (the headers show the order).
 - Edit cells in the grid, as in a database tool: click a cell, then double-click it, press Enter or F2, or just type
   (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
   puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens
