@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -53,6 +54,9 @@ struct Form
 std::string FormStatement(const Proto& proto, const Form& form, const std::string& filterCondition);
 // The column the form starts on: a mob's EXP, an item's GOLD, else the first number column of the txt.
 std::size_t DefaultFormColumn(const Proto& proto);
+
+// True when OR appears outside parentheses and quotes, so joining with AND needs parentheses.
+bool HasTopLevelOr(std::string_view text);
 
 // How a statement names a column: its label when that is a plain identifier, else "label" (or the field id).
 std::string ColumnRef(const Proto& proto, std::size_t column);

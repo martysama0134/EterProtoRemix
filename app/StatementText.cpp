@@ -53,7 +53,8 @@ std::string Range(const std::string& column, const std::optional<std::int64_t>& 
     return {};
 }
 
-// True when OR appears outside parentheses and quotes, so joining with AND needs parentheses.
+}
+
 bool HasTopLevelOr(std::string_view text)
 {
     int depth = 0;
@@ -82,8 +83,6 @@ bool HasTopLevelOr(std::string_view text)
         }
     }
     return false;
-}
-
 }
 
 std::string ColumnRef(const Proto& proto, std::size_t column)

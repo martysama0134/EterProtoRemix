@@ -279,7 +279,7 @@ void MassUpdate::DrawForm(App& app, ProtoTab& tab)
 
 void MassUpdate::DrawStatement(App& app)
 {
-    ImGui::SetNextItemWidth(-ImGui::GetFontSize() * 11);
+    ImGui::SetNextItemWidth(-ImGui::GetFontSize() * 16);
     if (error_)
         ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
@@ -319,6 +319,30 @@ void MassUpdate::DrawStatement(App& app)
     }
     ImGui::SameLine();
     ImGui::TextDisabled("Examples, history");
+    ImGui::SameLine();
+    if (ImGui::Button("Where..."))
+        ImGui::OpenPopup("##wherebuilder");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Build the statement's WHERE from lists: column, operator, values picked from the data");
+    if (ImGui::BeginPopup("##wherebuilder"))
+    {
+        if (auto* const tab = app.ActiveTab())
+        {
+            ImGui::TextDisabled("Conditions on %s, added to the statement's WHERE with AND", tab->proto->name.c_str());
+            std::string built;
+            if (DrawConditionBuilder(app, *tab, where_, built, nullptr, "Add to WHERE") != BuilderAction::None)
+            {
+                const auto statement = app::AddWhere(statement_, built);
+                if (statement.size() < sizeof statement_)
+                {
+                    std::memcpy(statement_, statement.c_str(), statement.size() + 1);
+                    formDriven_ = false;
+                }
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::EndPopup();
+    }
 
     if (const auto* const tab = app.ActiveTab())
         ColouredStatement(*(target_ ? target_->proto : tab->proto), statement_);

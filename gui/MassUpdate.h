@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ConditionBuilderView.h"
 #include "Statement.h"
 #include "StatementText.h"
 
@@ -46,6 +47,7 @@ private:
     std::string builtFrom_;          // filter condition the form statement was built with
 
     char statement_[2048] = {};
+    BuilderState where_;             // the "Where..." builder, added to the statement's WHERE
     std::string computedFor_;
     std::size_t computedVersion_ = static_cast<std::size_t>(-1);
     std::size_t computedSelection_ = 0;

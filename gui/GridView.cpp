@@ -58,6 +58,15 @@ void Hatch(ImVec2 min, ImVec2 max)
     draw->PopClipRect();
 }
 
+// The Where line from the builder or a cell's Filter menu; a condition longer than the line holds is not cut short.
+void SetWhere(ProtoTab& tab, const std::string& where)
+{
+    if (where.size() >= sizeof tab.where)
+        return;
+    std::memcpy(tab.where, where.c_str(), where.size() + 1);
+    tab.filterDirty = true;
+}
+
 void Click(ProtoTab& tab, std::size_t row)
 {
     const auto& io = ImGui::GetIO();
@@ -158,7 +167,8 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     ImGui::TextDisabled("Where");
     ImGui::SameLine();
     const auto counts = std::to_string(tab.view.size()) + " / " + std::to_string(tab.Table().LiveCount()) + " rows";
-    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + 4 * em;
+    const char* const build = "Build...";
+    const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize(build).x + 6 * em;
     ImGui::SetNextItemWidth(-right);
     const auto bad = !tab.filterError.empty();
     if (bad)
@@ -171,6 +181,16 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", tab.filterError.c_str());
     }
+    ImGui::SameLine();
+    if (tab.builder.open)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+    const auto toggle = ImGui::Button(build);
+    if (tab.builder.open)
+        ImGui::PopStyleColor();
+    if (toggle)
+        tab.builder.open = !tab.builder.open;
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Build the Where condition from lists: column, operator, values picked from the data");
     ImGui::SameLine();
     if (ImGui::Button("Clear"))
     {
@@ -185,7 +205,18 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     ImGui::TextDisabled("%s", counts.c_str());
     if (bad)
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", tab.filterError.c_str());
-    (void)app;
+
+    if (tab.builder.open)
+    {
+        std::string built;
+        const auto action = DrawConditionBuilder(app, tab, tab.builder, built, "Set as Where", "Add to Where");
+        if (action != BuilderAction::None)
+        {
+            SetWhere(tab, action == BuilderAction::Replace ? built : app::AddCondition(tab.where, built));
+            tab.builder.open = false;
+        }
+        ImGui::Separator();
+    }
 }
 
 void SortView(const App& app, ProtoTab& tab)
@@ -657,9 +688,28 @@ void DrawGrid(App& app, ProtoTab& tab)
                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && tab.cell != kNoColumn)
                             StartEdit(app, tab, row, tab.cell);
                     }
-                    // Right-click: copy the selected rows (this one when it is not among them) for another workspace or a tutorial.
+                    // Right-click: copy the selected rows (this one when it is not among them) for another workspace or a tutorial,
+                    // or filter on the clicked cell's value.
+                    if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+                    {
+                        const auto hovered = ImGui::TableGetHoveredColumn();
+                        if (hovered >= 0 && hovered < columnCount)
+                            tab.cell = tab.columns[static_cast<std::size_t>(hovered)];
+                    }
                     if (ImGui::BeginPopupContextItem("rowmenu"))
                     {
+                        if (tab.cell < tab.proto->columns.size())
+                        {
+                            const auto conditions = app::CellConditions(*tab.proto, tab.cell, app.Display(tab, row, tab.cell));
+                            if (ImGui::BeginMenu("Filter", !conditions.empty()))
+                            {
+                                for (const auto& condition : conditions)
+                                    if (ImGui::MenuItem(condition.c_str()))
+                                        SetWhere(tab, app::AddCondition(tab.where, condition));
+                                ImGui::EndMenu();
+                            }
+                            ImGui::Separator();
+                        }
                         if (!selected)
                             Click(tab, row);
                         if (ImGui::MenuItem("Copy as txt lines"))

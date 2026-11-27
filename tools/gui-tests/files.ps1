@@ -66,6 +66,10 @@ Copy-Item (Join-Path $work 'bin\item_proto_x'), (Join-Path $work 'bin\mob_proto'
 $examples = Join-Path $work 'examples'
 New-Item -ItemType Directory -Force $examples | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $examples
+# Mass update's Where... builder: a txt folder.
+$massWhere = Join-Path $work 'masswhere'
+New-Item -ItemType Directory -Force $massWhere | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $massWhere
 
 Run-Steps 'binary' $null @'
 frames 20
@@ -204,14 +208,14 @@ exec cmd /c if exist "{WORK}\close\item_proto.txt" exit 1
 close
 '@
 
-# Mass update (Ctrl+M) starts on GOLD for items; its Examples list (combo at 1060 274) fills the statement: the item level
+# Mass update (Ctrl+M) starts on GOLD for items; its Examples list (combo at 980 274) fills the statement: the item level
 # one (at 600 407) lowers the level 30 requirement of item 290 to 25. Apply at 259 367.
 Run-Steps 'examples' (Join-Path $work 'examples') @'
 frames 20
 key ctrl+m
 frames 20
 shot {WORK}\16-mass-update-gold.png
-click 1060 274
+click 980 274
 frames 10
 shot {WORK}\17-examples.png
 click 600 407
@@ -222,6 +226,36 @@ key ctrl+shift+s
 frames 30
 exec cmd /c dir /b "{WORK}\examples\item_proto.txt.bak-*"
 exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\examples\item_proto.txt' -Pattern '^290\t.*\tLEVEL\t25\t' -Quiet)) { exit 1 }"
+close
+'@
+
+# Mass update's Where... (1124 274) opens the builder at the mouse: its value field 1235 313, Add to WHERE 768 339. The
+# vnum = 290 it adds limits GOLD * 1.3 to item 290 (15000 -> 19500); item 11 keeps 100.
+Run-Steps 'mass-where' $massWhere @'
+frames 20
+key ctrl+m
+frames 20
+move 1124 274
+frames 3
+click 1124 274
+frames 10
+move 1235 313
+frames 3
+click 1235 313
+frames 5
+type 290
+frames 5
+move 768 339
+frames 3
+click 768 339
+frames 20
+shot {WORK}\18-mass-where.png
+click 259 367
+frames 10
+key ctrl+shift+s
+frames 30
+exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\masswhere\item_proto.txt' -Pattern '^290\t([^\t]*\t){8}19500\t' -Quiet)) { exit 1 }"
+exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\masswhere\item_proto.txt' -Pattern '^11\t([^\t]*\t){8}100\t' -Quiet)) { exit 1 }"
 close
 '@
 

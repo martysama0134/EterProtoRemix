@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **GUI: condition builder.** Build... at the end of the Where line (and Where... in Mass update) builds the condition
+  from lists: column, an operator that column can run (contains, begins with, is empty, is between, is in list,
+  has...) and values picked from the column's tokens or the values its rows have. Each row can be unticked or joined
+  with OR, and the builder shows how many rows match before you set or add it.
+- **GUI:** right-click a cell > Filter adds a condition on its value to the Where line (`ITEM_TYPE = ITEM_WEAPON`,
+  `NOT AI_FLAG HAS AGGR`, `GOLD >= 100`...).
+
 - **GUI: themes.** View > Theme and a row of swatches on the start screen switch at once between Dark (the default),
   Slate, Amber and Light; the choice is remembered. Selected rows and red cells follow the theme.
 - **GUI:** the grey hints in empty fields (Search, Where, from / to) are lighter, so they read easily and still look

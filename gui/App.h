@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ConditionBuilderView.h"
 #include "MassUpdate.h"
 #include "Settings.h"
 
@@ -67,6 +68,7 @@ struct ProtoTab
     char levelTo[24] = {};
     std::vector<std::pair<std::size_t, int>> enumFilters;   // column -> token index, -1 for all
     bool changedOnly = false;
+    BuilderState builder;                 // the Where line's condition builder
     bool missingOnly = false;             // country mode: rows whose shown country name is a fallback
     std::string countrySearch;            // country mode: the search text, lower-cased, matched against the shown names
     bool filterDirty = true;

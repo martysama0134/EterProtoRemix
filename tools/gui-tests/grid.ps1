@@ -2,7 +2,8 @@
 #   .\tools\gui-tests\grid.ps1 [-Release] [-Keep]
 # Checks: an enum cell's arrow lists its tokens and the filter's Enter picks one; a double-click edits a text cell; a
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
-# token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it.
+# token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it; the Where builder and a cell's right-click
+# Filter narrow the rows.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -115,6 +116,63 @@ Expect 'item 13 SHOP_BUY_PRICE' $rows['13'][10] '888'
 Expect 'item 14 ITEM_TYPE' $rows['14'][2] 'FOO'
 Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
+
+# Where built with the builder (Build... at 1157 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
+# ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
+# "SUB_TYPE != ARMOR_BODY" adds to it: the first row is then 9600, deleted and saved.
+$ws2 = Join-Path $work 'ws2'
+New-Item -ItemType Directory -Force $ws2 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws2
+Run-Steps 'builder' $ws2 @'
+frames 20
+move 1157 93
+frames 3
+click 1157 93
+frames 10
+move 205 119
+frames 3
+click 205 119
+frames 10
+type ITEM_TYPE
+key enter
+frames 5
+move 718 119
+frames 3
+click 718 119
+frames 10
+type ARMOR
+key enter
+frames 5
+shot {WORK}\6-builder.png
+move 120 145
+frames 3
+click 120 145
+frames 20
+move 510 138
+frames 3
+rclick 510 138
+frames 10
+move 570 154
+frames 15
+move 808 174
+frames 5
+shot {WORK}\7-cell-filter.png
+click 808 174
+frames 20
+shot {WORK}\8-filtered.png
+move 60 138
+frames 3
+click 60 138
+frames 5
+key ctrl+delete
+frames 10
+key ctrl+s
+frames 30
+close
+'@
+$kept = [IO.File]::ReadAllLines((Join-Path $ws2 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
+if ($kept -contains '9600') { throw 'item 9600 should be deleted (the first row of ITEM_TYPE = ITEM_ARMOR AND SUB_TYPE != ARMOR_BODY)' }
+if ($kept -notcontains '9001') { throw 'item 9001 should stay' }
 
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

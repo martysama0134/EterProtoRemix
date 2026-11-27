@@ -86,6 +86,13 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - File > Close closes every open file (asking first about unsaved changes) and leaves the window empty, as at start.
 - One tab per proto: sort by any column, search by vnum, range or name (Edit > Find, Ctrl+F), filter with a `Where` line
   (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits.
+- **Build...** at the end of the Where line opens the condition builder, for those who'd rather not type it: rows of
+  column, operator (`=`, `<`, contains, begins with, is empty, is between, is in list, has...: only those the column
+  can run) and value. The `...` after a value lists the column's tokens or the values its rows have, with a search
+  (Enter takes the first); for "is in list" tick several. Rows join with AND or OR (click to switch), and an unticked
+  row is left out. It shows the condition and how many rows match; Set as Where replaces the Where line, Add to Where
+  adds to it with AND. Right-click a cell > Filter adds a condition on its value (`ITEM_TYPE = ITEM_WEAPON`,
+  `AI_FLAG HAS AGGR`, `GOLD >= 100`...).
 - Edit cells in the grid, as in a database tool: click a cell, then double-click it, press Enter or F2, or just type
   (typing replaces the value). Enter or a click elsewhere writes it, Tab writes it and edits the next cell, Escape
   puts the old value back. Arrow keys move between cells. Types, subtypes and flags are typed as their tokens
@@ -101,7 +108,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   choice.
 - View > Theme: Dark (the default), Slate (graphite and teal), Amber (warm dark and gold) or Light. Remembered.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
-  It works on the filtered or the selected rows, and Apply is one undo step.
+  It works on the filtered or the selected rows, and Apply is one undo step. Where... next to the statement opens the
+  same condition builder and adds what it builds to the statement's WHERE.
   Its Examples list has ready statements (weapon and armour VALUE0-VALUE5, item level requirement, prices, mob EXP
   and gold); pick one, edit it, check the preview, Apply.
 - Tokens the schema doesn't know (a flag from another server, say) are shown red and kept as they are.
