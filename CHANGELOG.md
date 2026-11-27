@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.0
 
 - **GUI: sort by several columns.** Shift+click more headers, or Sort on the Where line: ORDER BY / THEN BY rows
   with ASC / DESC, up / down arrows and a tick each; Apply sorts the grid and the headers show the order.
