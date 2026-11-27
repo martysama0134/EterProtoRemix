@@ -241,30 +241,38 @@ inline std::string TextHeader(const Proto& proto)
     return header;
 }
 
-// Cells are read by position, so a renamed or shifted header means every later column may be misread: strict mode stops.
+// Cells are read by position. Another column count is another layout (a txt of another profile), so every later column
+// would be misread: strict mode stops. Other names with the right count (another tool's spelling) read fine: a warning.
 inline void CheckTextHeader(const Proto& proto, std::span<const std::string_view> cells, Context& ctx)
 {
-    // Shown as "<expected column>: ... the file has "<its header>"".
-    constexpr const char* kHeaderMismatch = "the profile expects this column here; the file has";
+    auto count = cells.size();
+    while (count > 0 && Trim(cells[count - 1]).empty())   // a trailing tab
+        --count;
+    std::size_t expected = 0;
+    for (const auto& column : proto.columns)
+        expected += column.InText();
+    if (count != expected)
+    {
+        auto message = "the file has " + std::to_string(count) + " columns, the profile " + std::to_string(expected) + ": a txt of another profile?";
+        if (ctx.Lenient())
+            ctx.Warn({}, std::move(message));
+        else
+            ctx.Fail({}, std::move(message));
+        return;
+    }
     std::size_t index = 0;
     for (const auto& column : proto.columns)
     {
         if (!column.InText())
             continue;
-        const auto actual = index < cells.size() ? Trim(cells[index]) : std::string_view{};
-        if (actual != column.label)
+        if (const auto actual = Trim(cells[index++]); actual != column.label)
         {
             ctx.column = column.label;
-            if (ctx.Lenient())
-                ctx.Warn(actual, kHeaderMismatch);
-            else
-                ctx.Fail(actual, kHeaderMismatch);
+            ctx.Warn(actual, "read by position; the file's header calls it");
+            ctx.column = {};
+            return;
         }
-        ++index;
-        if (ctx.Stopped())
-            break;
     }
-    ctx.column = {};
 }
 
 template <class Lookup>

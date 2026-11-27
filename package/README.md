@@ -171,6 +171,8 @@ Structs are named by their record size; the year (or region) is only a hint:
   `eterproto-cli pack all --write-struct mob=r284 --compress lzo`. Writing a smaller layout warns for each
   column it can't hold (`RESIST_CLAW is not in r255; 12 rows lose their value`), and `r199` / `r207` warn when
   a binary has bytes no column holds.
+- txt columns are read by position: a header with other names only warns, another column count stops (it is a txt
+  of another profile).
 - txt files differ between profiles (header and columns). `eterproto-cli migrate all --to-profile r207`
   rewrites them for another profile: columns are matched by field, types, subtypes and flags by name (so a renumbered
   table keeps the meaning). A name the target lacks stops it

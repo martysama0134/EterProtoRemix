@@ -7,7 +7,7 @@ You have access to `eterproto-cli` for Metin2 `item_proto` and `mob_proto` files
 
 ## Key concepts
 - One proto exists in three formats:
-  - txt: `item_proto.txt` + `item_names.txt`, `mob_proto.txt` + `mob_names.txt` (tab separated, first line is the header);
+  - txt: `item_proto.txt` + `item_names.txt`, `mob_proto.txt` + `mob_names.txt` (tab separated, first line is the header; columns are read by position, so other header names only warn and another column count is an error);
   - client binary: `item_proto`, `mob_proto` (no extension);
   - SQL: the `item_proto` / `mob_proto` tables.
 - A **profile** (a JSON schema) defines the columns, flag/type tokens and binary layouts. Built-in: `r156` (standard, the default; item r156 / mob r255, LZO), `r199` (2024; item r199 / mob r288, Snappy) and `r207` (2026; item r207 / mob r292, Snappy), named by the item struct they write; all use the classic txt columns, r199 / r207 with extra columns for the new fields. Structs are named by record size (`r284`). `eterproto-cli profiles --json` lists what a folder can use and which one is active. With no `"schema"` in `eterproto.json` and no `--schema`, a folder whose txt headers are not r156's uses the built-in they belong to (r199 vs r207 by the record size of a packed file there); stderr says which.

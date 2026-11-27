@@ -178,21 +178,28 @@ TEST_CASE("Vnum ranges: invalid ones zero the row key and report")
     CHECK(plain.Issues().empty());
 }
 
-TEST_CASE("A renamed or shifted header stops a strict read and warns in lenient mode")
+TEST_CASE("A header with other names only warns; another column count stops a strict read")
 {
     const auto proto = MakeProto();
-    const auto header = Cells({ "VNUM", "NAME", "TYPE", "SUBTYPE", "ANTI", "LIMIT_TYPE0", "LIMIT_VALUE0", "MUL" });
 
+    // Read by position, so names alone don't matter: one warning, for the first that differs. A trailing tab is no column.
+    const auto renamed = Cells({ "Vnum", "NAME", "TYPE", "SUBTYPE", "ANTI", "LIMIT_TYPE0", "LIMIT_VALUE0", "MUL", "" });
+    eterproto::Context named;
+    eterproto::CheckTextHeader(proto, renamed, named);
+    CHECK_FALSE(named.Stopped());
+    REQUIRE(named.Issues().size() == 1);
+    CHECK(named.Issues()[0].warning);
+    CHECK(eterproto::Describe(named.Issues()[0], "") == "VNUM: read by position; the file's header calls it \"Vnum\"");
+
+    // Another count is another layout: every later column would be misread.
+    const auto shifted = Cells({ "VNUM", "NAME", "TYPE", "SUB_TYPE", "SIZE", "ANTI", "LIMIT_TYPE0", "LIMIT_VALUE0", "MUL" });
     eterproto::Context strict;
-    eterproto::CheckTextHeader(proto, header, strict);
+    eterproto::CheckTextHeader(proto, shifted, strict);
     REQUIRE(strict.Stopped());
-    CHECK(strict.StopIssue().column == "SUB_TYPE");
-    // Reads "SUB_TYPE: the profile expects this column here; the file has "SUBTYPE"".
-    CHECK(strict.StopIssue().message == "the profile expects this column here; the file has");
-    CHECK(strict.StopIssue().token == "SUBTYPE");
+    CHECK(eterproto::Describe(strict.StopIssue(), "") == ": the file has 9 columns, the profile 8: a txt of another profile?");
 
     eterproto::Context lenient(true);
-    eterproto::CheckTextHeader(proto, header, lenient);
+    eterproto::CheckTextHeader(proto, shifted, lenient);
     REQUIRE(lenient.Issues().size() == 1);
     CHECK(lenient.Issues()[0].warning);
     CHECK_FALSE(lenient.Stopped());

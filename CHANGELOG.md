@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A txt header with other column names no longer stops anything:** columns are read by position, so only another
+  column count (a txt of another profile) stops `check`, `pack` and Export SQL; other names give one
+  warning (`ITEM_VNUM~RANGE: read by position; the file's header calls it "Vnum"`). The count error reads
+  `the file has 48 columns, the profile 35: a txt of another profile?`.
+
 ## 2.3.0
 
 - **A folder without `"schema"` uses the built-in profile its txt headers belong to** when they are not r156's (r199 or
