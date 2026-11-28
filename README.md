@@ -11,6 +11,19 @@ Windows only. [Releases](../../releases) has a setup and a portable zip for 64-b
 Windows. The manual is [package/README.md](package/README.md), the changes are in
 [CHANGELOG.md](CHANGELOG.md).
 
+## Screenshots
+
+![Editing in the grid: a flags cell's list, with what each flag does in game](.github/previews/02-grid-flags.webp)
+
+| | |
+|---|---|
+| ![Start screen](.github/previews/01-start.webp) | ![Condition builder for the Where line](.github/previews/03-filter-builder.webp) |
+| Start screen | Filter: the condition builder |
+| ![Sort panel](.github/previews/04-sort.webp) | ![Mass update with preview](.github/previews/05-mass-update.webp) |
+| Sort by several columns | Mass update with a preview |
+| ![mob_proto with a Where condition and the edit panel](.github/previews/06-mob-edit-panel.webp) | |
+| mob_proto: Where line and edit panel | |
+
 ## Build
 
 Needs Visual Studio 2022 or later with the C++ tools (CMake and Ninja come with its CMake component), Python 3 and
