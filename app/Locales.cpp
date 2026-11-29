@@ -7,7 +7,7 @@ namespace eterproto::app {
 namespace {
 
 // Full names: the locale service names of the original server (locale_service.cpp) and client (Locale.cpp), plus a
-// few spellings packs use. Code pages of the European / ae / br rows come from the official v24 client's
+// few spellings packs use. Code pages of the European / ae / br rows come from a v24 client's
 // locale_list.txt; the CJK / th / vn ones are the Windows code pages of those languages.
 constexpr LocaleInfo kLocales[] = {
     { "ae", "arabia", "Arabic", 1256, true },
