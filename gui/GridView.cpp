@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "Flags.h"
 #include "Statement.h"
 #include "Theme.h"
 #include "TokenHelp.h"
@@ -743,7 +744,27 @@ void DrawGrid(App& app, ProtoTab& tab)
             columnFlags |= ImGuiTableColumnFlags_NoHide | ImGuiTableColumnFlags_DefaultSort;
         ImGui::TableSetupColumn(app.ColumnName(tab, column).c_str(), columnFlags, 0.0f, static_cast<ImGuiID>(column));
     }
-    ImGui::TableHeadersRow();
+    // TableHeadersRow by hand: a country column (all-countries view) shows its flag before its name.
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    for (std::size_t i = 0; i < tab.columns.size(); ++i)
+    {
+        if (!ImGui::TableSetColumnIndex(static_cast<int>(i)))
+            continue;
+        const auto column = tab.columns[i];
+        ImGui::PushID(static_cast<int>(i));
+        if (column >= tab.proto->columns.size())
+        {
+            const auto size = FlagSize();
+            const auto pos = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos({ pos.x + size.x + ImGui::GetStyle().ItemInnerSpacing.x, pos.y });
+            ImGui::TableHeader(ImGui::TableGetColumnName(static_cast<int>(i)));
+            DrawFlag(ImGui::GetWindowDrawList(), { pos.x, pos.y + (ImGui::GetTextLineHeight() - size.y) * 0.5f }, size,
+                tab.source->Countries()[column - tab.proto->columns.size()]);
+        }
+        else
+            ImGui::TableHeader(ImGui::TableGetColumnName(static_cast<int>(i)));
+        ImGui::PopID();
+    }
 
     // The Sort panel's Apply also sets the headers, so their arrows show the sort and a header click replaces it.
     // LEVEL (items) has no header: the panel's keys are kept as they are rather than read back from the headers.

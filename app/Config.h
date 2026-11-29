@@ -62,6 +62,9 @@ struct AppConfig
     // "countries_out": where pack --countries puts <country>/item_proto when --out is not given (a client's
     // <pack>/locale, say); relative to the file that set it.
     std::optional<std::filesystem::path> countriesOut;
+    // "countries_base": the default language (its names are the root names); en when absent.
+    std::string countriesBase;
+    const std::string& CountriesBase() const { static const std::string en = "en"; return countriesBase.empty() ? en : countriesBase; }
     std::vector<std::filesystem::path> sources;                         // files read, highest priority first
 };
 

@@ -1,5 +1,8 @@
 #include "Countries.h"
 
+#include "Commands.h"
+#include "WorkspaceConfig.h"
+
 #include <eterproto/File.h>
 #include <eterproto/Tsv.h>
 
@@ -88,6 +91,28 @@ std::filesystem::path ClientLocaleRoot(const std::filesystem::path& dir, std::sp
         return dir;
     const auto locale = dir / "locale";
     return DetectCountries(locale, protos, CountryFiles::Binary).empty() ? dir : locale;
+}
+
+AddedCountry AddCountry(const std::filesystem::path& dir, std::string_view folder, std::span<const Proto* const> protos)
+{
+    AddedCountry added;
+    added.folder = NormalizeCountry(folder);
+    const auto country = dir / PathFromUtf8(added.folder);
+    std::error_code ec;
+    std::filesystem::create_directories(country, ec);
+    if (ec)
+        throw CountryError("cannot create " + PathToUtf8(country) + ": " + ec.message());
+    for (const auto* const proto : protos)
+    {
+        const auto file = country / PathFromUtf8(proto->namesFile);
+        if (std::filesystem::exists(file, ec))
+            continue;
+        if (!WriteFile(file, RenderNames(*proto, {})))
+            throw CountryError("cannot write " + PathToUtf8(file));
+        added.written.push_back(file);
+    }
+    added.listed = AddWorkspaceCountry(dir / L"eterproto.json", added.folder);
+    return added;
 }
 
 CountryMode ResolveCountryMode(const Options& options, const AppConfig& config, const std::filesystem::path& dir,

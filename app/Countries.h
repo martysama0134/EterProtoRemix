@@ -43,6 +43,18 @@ std::vector<std::string> DetectCountries(const std::filesystem::path& dir, std::
 // has them (clients often put them in <pack>/locale/<country>), else dir.
 std::filesystem::path ClientLocaleRoot(const std::filesystem::path& dir, std::span<const Proto* const> protos);
 
+// GUI Add language: dir/<folder>/<names file> of each proto with just the header (every name falls back to the root
+// names until it is translated; a names file already there is kept), and the folder appended to "countries" in
+// dir/eterproto.json when that is a list (true or no file: the folder is detected). Throws CountryError for a bad
+// folder name, ConfigError when the config can't be read or written.
+struct AddedCountry
+{
+    std::string folder;                          // normalized
+    std::vector<std::filesystem::path> written;  // names files created
+    bool listed = false;                         // appended to the "countries" list
+};
+AddedCountry AddCountry(const std::filesystem::path& dir, std::string_view folder, std::span<const Proto* const> protos);
+
 struct CountryMode
 {
     std::vector<std::string> countries;   // empty: a plain single-folder run (or single)

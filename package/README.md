@@ -54,7 +54,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales, with what each does,
   how to edit cells (in the grid, or in the grid + the edit panel), and the recent folders and files with their
   profile. Click one to open it; its X removes it from the list (the files stay), Clear recent empties it. File >
-  Recent has the same list. Under it, the themes (Dark, Slate, Amber, Light) switch the colours with one click.
+  Recent has the same list. Under it, the themes (Dark, Slate, Amber, Light, Black, Neon Noir) switch the colours with one click.
 - **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
   with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with Edit > New
   row (Insert). Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
@@ -111,7 +111,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
   lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
   choice.
-- View > Theme: Dark (the default), Slate (graphite and teal), Amber (warm dark and gold) or Light. Remembered.
+- View > Theme: Dark (the default), Slate (graphite and teal), Amber (warm dark and gold), Light, Black (neutral
+  greys) or Neon Noir (dark violet and pink). Only the colours change. Remembered.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step. Where... next to the statement opens the
   same condition builder and adds what it builds to the statement's WHERE.
@@ -123,10 +124,15 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   `<file>.bak-YYYYMMDD-HHMMSS`. If a file changed on disk since you opened it, you're asked before it is overwritten.
 
 - **Countries** (see [Countries](#countries)): a folder with country subfolders opens in country mode. The **Country**
-  list at the top right picks whose names LOCALE_NAME shows and edits (`(root)` is the root names file); names a
+  list at the top right picks whose names LOCALE_NAME shows and edits (`(root)` is the root names file); each row has
+  the country's flag, language and code page, how many names it has translated (red when none, amber below 95%) and
+  "base" on the default language (`"countries_base"`, first in the list). Names a
   country doesn't have are greyed (they come from the root names, else the Korean name) and "missing names" shows
   only those rows. A country field you edit gets its own name; "Use fallback" drops it again. View > All countries
-  shows every country as a column. Save writes the txt and every changed names file. Tools > Pack all countries packs
+  shows every country as a column, its flag in the header. Tools > Add language... (also at the bottom of the
+  Country list) creates a country: pick a main language (the others are under More languages, search by code,
+  language or full name) or type a folder name of your own; its names files start with just the header, so every
+  name falls back to the root names until translated, and it is added to `"countries"` when that is a list. Save writes the txt and every changed names file. Tools > Pack all countries packs
   every country into its folder (asking about unsaved edits first). File > Unpack client locales... reads a client's
   `locale` folder, shows how the countries differ, and writes the shared layout into a folder of your choice (with an
   `eterproto.json` naming the profile when it has none; a folder whose `eterproto.json` names another profile is
@@ -221,8 +227,8 @@ myproto/
   it/item_names.txt, ...
 ```
 
-- `eterproto-cli pack all --countries` packs every country folder (`ae br cz de dk en es fr gr hu it nl pl pt ro ru tr`
-  that hold names files) to `<country>/item_proto` and `mob_proto`, next to the names. `--countries de,it` packs only
+- `eterproto-cli pack all --countries` packs every country folder (a known code or full name, see below, that holds
+  names files) to `<country>/item_proto` and `mob_proto`, next to the names. `--countries de,it` packs only
   those; other folder names (`kr`) work when listed. `--out DIR` writes `DIR/<country>/...` (PackProtos users:
   `--out _out`). Existing binaries are kept as `.bak-YYYYMMDD-HHMMSS` copies. Nothing is written when any proto or
   country has an error.
@@ -241,7 +247,13 @@ myproto/
   (which writes only `de/item_names.txt` when the shared txt exists and lists how de differs from it).
 - `eterproto-cli check all --countries` adds a translation report: missing names, names the same as the root names
   (likely untranslated), names for vnums that no longer exist, bad or repeated lines.
-- Each country's names use its code page (`ru` 1251, `tr` 1254, ...); other folder names use `"codepage"`. Packing
+- Country folders are named by short code or by the full name the original client and server used: `de` or
+  `germany`, `cn` / `newcibn` / `ugo`, `en` / `english` / `common`, `hk` / `hongkong`, `kr` / `korea`... The main
+  languages are `ae br cn cz de en es fr gr hu it pl pt ro tr`; `bg ca dk hk hr jp kr mx nl ru sg th tw us vn` are
+  known too. Codes follow Metin2 (country codes: `cz`, `dk`, `gr`, `ae`), not ISO 639.
+- `"countries_base": "de"` names the default language (`en` when not set): the default of `unpack --countries
+  --names-base` and the first country in the GUI list.
+- Each country's names use its code page (`ru` 1251, `tr` 1254, `cn` 936, ...); other folder names use `"codepage"`. Packing
   copies the name bytes as they are.
 - `"countries": true` (or `["de", "it"]`) in `eterproto.json` makes country mode the default for `pack`, `unpack` and
   `check`; `--no-countries` turns it off for one run. With `true` and no country folders, the folder is packed as

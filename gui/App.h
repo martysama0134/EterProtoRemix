@@ -224,6 +224,9 @@ private:
     void Convert();
     void DrawProfileAndCodepage();
     void DrawCountryPicker();
+    bool IsBaseCountry(std::string_view country) const;
+    void OpenAddLanguage();
+    void DrawAddLanguage();
     // Packs every country from the files on disk (<folder>/<country>/<binary>, backups kept) and shows the result.
     void PackCountries();
     // Tools > Pack, Export SQL, Pack from database: what eterproto-cli pack / convert does for each open proto in this
@@ -281,6 +284,10 @@ private:
 
     Settings& settings_;
     std::vector<std::string> countries_;
+    std::string countriesBase_ = "en";   // "countries_base": the default language
+    char addSearch_[64] = {};            // Add language: the search field
+    char addOther_[48] = {};             //               a folder name of your own
+    std::string addPick_;                //               the folder to create
     int picked_ = -1;
     bool allCountries_ = false;
     HWND window_;

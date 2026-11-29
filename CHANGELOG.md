@@ -14,6 +14,20 @@
   client locales read the `locale` subfolder when the folder itself has no country folders (a note says so).
   `"countries_out"` in `eterproto.json` (relative to that file) is where `pack --countries` and Pack all countries
   write when there is no `--out`, e.g. straight into `<pack>/locale`.
+- **Locale table:** a country folder is known by its short code or by the full name the original client and server
+  used for it (`germany`, `hongkong`, `newcibn`, `common`...), each with its language and code page. The main
+  languages (`ae br cn cz de en es fr gr hu it pl pt ro tr`) come first everywhere; `bg ca dk hk hr jp kr mx nl ru sg
+  th tw us vn` are known too. Folders named `cn`, `hk`, `jp`, `kr`, `tw`... are now detected as countries.
+- **`"countries_base"`** in `eterproto.json` names the default language (`en` when not set): it comes first in the
+  GUI country list and is the default of `unpack --countries --names-base`.
+- **GUI: flags.** The Country list shows each country's flag, code, language and code page, how many names it has
+  translated (red when none, amber below 95%) and which one is the base; View > All countries has the flag in each
+  country's column header. A name the table doesn't know gets a grey badge with its letters.
+- **GUI: Add language...** (Tools, and the bottom of the Country list): search by code, language or full name, pick
+  one of the main languages (the others under More languages) or type a folder name of your own; it creates the
+  folder with names files holding just the header (every name falls back to the root names until translated), adds
+  it to `"countries"` when `eterproto.json` lists them, and reopens on it.
+- **GUI: two more themes**, colours only: Black (neutral greys) and Neon Noir (dark violet and pink).
 
 ## 2.4.0
 

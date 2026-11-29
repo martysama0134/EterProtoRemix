@@ -1,5 +1,6 @@
 #include "Config.h"
 #include "Countries.h"
+#include "Locales.h"
 
 #include <eterproto/File.h>
 #include <eterproto/Json.h>
@@ -20,16 +21,6 @@ namespace {
     throw ConfigError("eterproto.json: " + message);
 }
 
-// Metin2 locale folders and the code page their LOCALE_NAME text uses.
-struct CountryCodepage
-{
-    std::string_view country;
-    unsigned codepage;
-};
-
-constexpr CountryCodepage kCountries[] = { { "ae", 1256 }, { "br", 1252 }, { "cz", 1250 }, { "de", 1252 }, { "dk", 1252 }, { "en", 1252 },
-    { "es", 1252 }, { "fr", 1252 }, { "gr", 1253 }, { "hu", 1250 }, { "it", 1252 }, { "nl", 1252 }, { "pl", 1250 },
-    { "pt", 1252 }, { "ro", 1250 }, { "ru", 1251 }, { "tr", 1254 } };
 
 void CheckKeys(const Json& object, std::string_view prefix, std::initializer_list<std::string_view> known)
 {
@@ -122,13 +113,9 @@ std::filesystem::path PathFromUtf8(const std::string& text)
 
 std::optional<unsigned> FindCountryCodepage(std::string_view country)
 {
-    std::string lower(country);
-    for (auto& c : lower)
-        if (c >= 'A' && c <= 'Z')
-            c = static_cast<char>(c - 'A' + 'a');
-    for (const auto& [name, codepage] : kCountries)
-        if (name == lower)
-            return codepage;
+    // Metin2 locale folders (short code or full name) and the code page their LOCALE_NAME text uses.
+    if (const auto* const locale = FindLocale(country))
+        return locale->codepage;
     return std::nullopt;
 }
 
@@ -139,23 +126,18 @@ bool IsKnownCountry(std::string_view country)
 
 unsigned CodepageForCountry(std::string_view country)
 {
-    std::string lower(country);
-    for (auto& c : lower)
-        if (c >= 'A' && c <= 'Z')
-            c = static_cast<char>(c - 'A' + 'a');
+    if (const auto* const locale = FindLocale(country))
+        return locale->codepage;
     std::string known;
-    for (const auto& [name, codepage] : kCountries)
-    {
-        if (name == lower)
-            return codepage;
-        known += (known.empty() ? "" : ", ") + std::string(name);
-    }
-    Fail("\"codepage\" must be a code page number or a locale country (" + known + "), not \"" + std::string(country) + "\"");
+    for (const auto& locale : Locales())
+        if (locale.main)
+            known += (known.empty() ? "" : ", ") + std::string(locale.code);
+    Fail("\"codepage\" must be a code page number or a locale country (" + known + ", ...), not \"" + std::string(country) + "\"");
 }
 
 namespace {
 
-constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries", "countries_out" };
+constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries", "countries_out", "countries_base" };
 
 CountriesSetting ParseCountries(const Json& countries)
 {
@@ -250,7 +232,8 @@ AppConfig FromDocument(const Json& document, const std::filesystem::path& schema
             for (auto& c : config.country)
                 if (c >= 'A' && c <= 'Z')
                     c = static_cast<char>(c - 'A' + 'a');
-            config.foldRomanian = config.country == "ro";
+            const auto* const locale = FindLocale(config.country);
+            config.foldRomanian = locale && locale->code == "ro";   // romania too
         }
         else if (!codepage->IsInteger() || std::find(std::begin(kCodepages), std::end(kCodepages), codepage->Integer()) == std::end(kCodepages))
             Fail("\"codepage\" must be one of 949, 1250, 1251, 1252, 1253, 1254, 1256, 65001 or a locale country (de, ro, ...)");
@@ -261,6 +244,16 @@ AppConfig FromDocument(const Json& document, const std::filesystem::path& schema
         config.write = ParseWrite(*write);
     if (const auto* const countries = document.Find("countries"); countries && !countries->IsNull())
         config.countries = ParseCountries(*countries);
+    if (const auto* const base = document.Find("countries_base"); base && !base->IsNull())
+    {
+        auto name = base->IsString() ? base->String() : std::string();
+        for (auto& c : name)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        if (name.empty() || name == "." || name == ".." || name.find_first_of("/\:") != std::string::npos)
+            Fail("\"countries_base\" must be a country folder name (\"de\", \"germany\"): the default language");
+        config.countriesBase = std::move(name);
+    }
     if (const auto* const out = document.Find("countries_out"); out && !out->IsNull())
     {
         if (!out->IsString() || out->String().empty())

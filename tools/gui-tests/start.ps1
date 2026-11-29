@@ -25,19 +25,29 @@ New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
 Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 
 # Start screen buttons at y 158: Open folder 357, Open file 585, New workspace 813, Unpack client locales 1041.
-# Edit cells: In the grid 326 249, In the grid + edit panel 424 249. Theme swatches at y 410: Dark 404, Slate 618,
-# Amber 833, Light 1047.
+# Edit cells: In the grid 326 249, In the grid + edit panel 424 249. Theme swatches at y 410: Dark 368, Slate 511,
+# Amber 654, Light 797, Black 940, Neon Noir 1084.
 # File > Close at 65 158; the first recent row at 600 328. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
-move 618 410
+move 511 410
 frames 3
-click 618 410
+click 511 410
 frames 5
 shot {WORK}\1-slate.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-slate.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x1d -or $p.G -ne 0x21 -or $p.B -ne 0x25) { exit 1 }"
+click 940 410
+frames 5
+shot {WORK}\1-black.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-black.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x1e -or $p.G -ne 0x1e -or $p.B -ne 0x1e) { exit 1 }"
+click 1084 410
+frames 5
+shot {WORK}\1-neonnoir.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-neonnoir.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x14 -or $p.G -ne 0x11 -or $p.B -ne 0x18) { exit 1 }"
+click 511 410
+frames 5
 click 424 249
 frames 5
 pick {WORK}\ws

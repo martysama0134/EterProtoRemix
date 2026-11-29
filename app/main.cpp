@@ -6,6 +6,7 @@
 #include "Gen.h"
 #include "Import.h"
 #include "JsonWriter.h"
+#include "Locales.h"
 #include "Migrate.h"
 #include "MultiCountry.h"
 #include "Profiles.h"
@@ -943,7 +944,18 @@ int wmain(int argc, wchar_t** argv)
             if (options.to == Format::Bin)
                 keepRuns(eterproto::app::MultiPack(targets, countries, run));
             else if (readsBinaries && !mode.countries.empty())
-                keepRuns(eterproto::app::MultiUnpack(targets, countries, { run, options.base, options.namesBase }));
+            {
+                // --names-base, else "countries_base" (the default language) when the client has it, else en
+                auto namesBase = options.namesBase;
+                if (namesBase.empty())
+                {
+                    const auto* const base = eterproto::app::FindLocale(config.CountriesBase());
+                    for (const auto& country : countries)
+                        if (country == config.CountriesBase() || (base && eterproto::app::FindLocale(country) == base))
+                            namesBase = country;
+                }
+                keepRuns(eterproto::app::MultiUnpack(targets, countries, { run, options.base, namesBase }));
+            }
             else if (readsBinaries)
                 keepRuns(eterproto::app::UnpackOneCountry(targets, mode.single, run));
             else if (options.command == Command::Check)

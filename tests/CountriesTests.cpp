@@ -2,6 +2,7 @@
 
 #include "Commands.h"
 #include "Countries.h"
+#include "Config.h"
 #include "MultiCountry.h"
 #include "Profiles.h"
 #include "Subprocess.h"
@@ -114,7 +115,7 @@ TEST_CASE("Detection picks known country folders that hold a names file or a bin
     PutNames(dir.Path() / "de" / "item_names.txt", "100\tSchwert\r\n");
     PutNames(dir.Path() / "IT" / "mob_names.txt", "101\tLupo\r\n");
     PutNames(dir.Path() / "_out" / "item_names.txt", "");
-    PutNames(dir.Path() / "kr" / "item_names.txt", "");
+    PutNames(dir.Path() / "xx" / "item_names.txt", "");
     std::filesystem::create_directories(dir.Path() / "fr");
     std::filesystem::create_directories(dir.Path() / "ru");
     REQUIRE(eterproto::WriteFile(dir.Path() / "ru" / "item_proto", "x"));
@@ -129,7 +130,7 @@ TEST_CASE("Country mode: flags first, then the config")
     const TempDir dir;
     SeedStandard(dir.Path(), { 100 }, { 101 });
     PutNames(dir.Path() / "de" / "item_names.txt", "100\tSchwert\r\n");
-    PutNames(dir.Path() / "kr" / "item_names.txt", "100\tKr\r\n");
+    PutNames(dir.Path() / "xx" / "item_names.txt", "100\tKr\r\n");
     const auto protos = StandardProtos();
     eterproto::app::AppConfig config;
     config.countries = eterproto::app::CountriesSetting{ true, {} };
@@ -148,8 +149,8 @@ TEST_CASE("Country mode: flags first, then the config")
     CHECK(single.countries.empty());
 
     options = PackOptions();
-    options.countries = std::vector<std::string>{ "kr" };
-    CHECK(eterproto::app::ResolveCountryMode(options, config, dir.Path(), protos, CountryFiles::Names).countries == std::vector<std::string>{ "kr" });
+    options.countries = std::vector<std::string>{ "xx" };
+    CHECK(eterproto::app::ResolveCountryMode(options, config, dir.Path(), protos, CountryFiles::Names).countries == std::vector<std::string>{ "xx" });
 
     options.countries = std::vector<std::string>{ "zz" };
     CHECK_THROWS_WITH_AS(eterproto::app::ResolveCountryMode(options, config, dir.Path(), protos, CountryFiles::Names), doctest::Contains("no folder"), CountryError);
@@ -244,7 +245,7 @@ TEST_CASE("The GUI detects countries unless the config says otherwise")
 TEST_CASE("A country's code page comes from its code, else the workspace one")
 {
     CHECK(eterproto::app::CountryCodepage("ru", 1252) == 1251u);
-    CHECK(eterproto::app::CountryCodepage("kr", 1250) == 1250u);
+    CHECK(eterproto::app::CountryCodepage("xx", 1250) == 1250u);
 }
 
 namespace {
@@ -699,6 +700,21 @@ TEST_CASE("Without en no root names file is written")
     CHECK(result.out.find("no en country: no root names file written (use --names-base)") != std::string::npos);
 }
 
+TEST_CASE("countries_base is the default of --names-base; folders with full names are countries too")
+{
+    const TempDir dir;
+    const auto client = dir.Path() / "client";
+    WriteClient(client / "germany", { NamedItem(100, "Schwert") }, {});
+    WriteClient(client / "ru", { NamedItem(100, "Mech") }, {});
+    std::filesystem::create_directories(dir.Path() / "home");
+    REQUIRE(eterproto::WriteFile(dir.Path() / "home" / "eterproto.json", R"({"countries_base": "de"})"));   // the folder is "germany"
+    const auto work = dir.Path() / "work";
+    const auto result = Cli(dir.Path(), { "unpack", "item", "--countries", "--in", Utf8(client), "--out", Utf8(work) });
+    INFO(result.out << result.err);
+    REQUIRE(result.exitCode == 0);
+    CHECK(eterproto::ReadFile(work / "item_names.txt") == eterproto::ReadFile(work / "germany" / "item_names.txt"));
+}
+
 TEST_CASE("unpack --countries backs up files it replaces and notes countries without a binary")
 {
     const TempDir dir;
@@ -899,4 +915,42 @@ TEST_CASE("check --countries --json lists every finding per country")
     CHECK(list("untranslated") == std::vector<std::int64_t>{ 100 });
     CHECK(list("orphans") == std::vector<std::int64_t>{ 999 });
     CHECK(list("duplicates") == std::vector<std::int64_t>{ 100 });
+}
+
+TEST_CASE("Add language: header-only names files, listed in countries when the config has a list")
+{
+    const TempDir dir;
+    SeedStandard(dir.Path(), { 100 }, { 101 });
+    PutNames(dir.Path() / "de" / "item_names.txt", "100\tSchwert\r\n");
+    REQUIRE(eterproto::WriteFile(dir.Path() / "eterproto.json", R"({"schema": "r156", "countries": ["de"]})"));
+    const auto protos = StandardProtos();
+
+    const auto added = eterproto::app::AddCountry(dir.Path(), "France", protos);
+    CHECK(added.folder == "france");
+    CHECK(added.written.size() == protos.size());
+    for (const auto* const proto : protos)
+    {
+        CAPTURE(proto->name);
+        CHECK(eterproto::ReadFile(dir.Path() / "france" / eterproto::app::PathFromUtf8(proto->namesFile)) == eterproto::app::RenderNames(*proto, {}));
+    }
+    CHECK(added.listed);
+    const auto config = eterproto::Json::Parse(*eterproto::ReadFile(dir.Path() / "eterproto.json"));
+    REQUIRE(config.Find("countries"));
+    CHECK(config.Find("countries")->Items().size() == 2);
+    CHECK(config.Find("countries")->Items()[1].String() == "france");
+    CHECK(config.Find("schema")->String() == "r156");
+
+    // A names file already there is kept; a folder already listed is not listed twice.
+    PutNames(dir.Path() / "france" / "item_names.txt", "100\tEpee\r\n");
+    const auto before = eterproto::ReadFile(dir.Path() / "france" / "item_names.txt");
+    const auto again = eterproto::app::AddCountry(dir.Path(), "france", protos);
+    CHECK(eterproto::ReadFile(dir.Path() / "france" / "item_names.txt") == before);
+    CHECK(eterproto::Json::Parse(*eterproto::ReadFile(dir.Path() / "eterproto.json")).Find("countries")->Items().size() == 2);
+    CHECK_FALSE(again.listed);
+
+    // "countries": true (or no config) detects folders: nothing to list.
+    REQUIRE(eterproto::WriteFile(dir.Path() / "eterproto.json", R"({"countries": true})"));
+    CHECK_FALSE(eterproto::app::AddCountry(dir.Path(), "it", protos).listed);
+    CHECK(eterproto::ReadFile(dir.Path() / "eterproto.json") == R"({"countries": true})");
+    CHECK_THROWS_AS(eterproto::app::AddCountry(dir.Path(), "../x", protos), eterproto::app::CountryError);
 }

@@ -1,12 +1,14 @@
 #include "App.h"
 
 #include "EditPanel.h"
+#include "Flags.h"
 #include "Fonts.h"
 #include "GridView.h"
 #include "IssuesPanel.h"
 #include "Theme.h"
 
 #include "Config.h"
+#include "Locales.h"
 #include "Subprocess.h"
 #include "Commands.h"
 #include "Migrate.h"
@@ -33,6 +35,13 @@
 
 namespace eterproto::gui {
 namespace {
+
+// ro and romania: 1250 with ș ț written as ş ţ.
+bool IsRomanian(std::string_view country)
+{
+    const auto* const locale = app::FindLocale(country);
+    return locale && locale->code == "ro";
+}
 
 std::optional<std::filesystem::path> RunDialog(HWND owner, bool folders, const wchar_t* title)
 {
@@ -533,7 +542,7 @@ unsigned App::CodepageOf(const ProtoTab& tab, std::size_t column) const
 std::optional<std::string> App::EncodeCell(const ProtoTab& tab, std::size_t column, std::string_view utf8) const
 {
     if (column >= tab.proto->columns.size())
-        return app::EncodeFromUtf8(utf8, CodepageOf(tab, column), tab.source->Countries()[column - tab.proto->columns.size()] == "ro");
+        return app::EncodeFromUtf8(utf8, CodepageOf(tab, column), IsRomanian(tab.source->Countries()[column - tab.proto->columns.size()]));
     return codepages_.Encode(utf8, tab.proto->columns[column].kind);
 }
 
@@ -658,6 +667,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         profiles_ = app::ListProfiles(search_);
         codepages_ = app::Codepages{ 949, workspace.config.codepage, workspace.config.foldRomanian };
         countries_ = countries;
+        countriesBase_ = workspace.config.CountriesBase();
         allCountries_ = false;
         picked_ = -1;
         if (const auto remembered = settings_.recentCountries.find(PathToUtf8(dir)); remembered != settings_.recentCountries.end())
@@ -1257,6 +1267,10 @@ void App::DrawMenu()
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip(sql_ ? "Writes the client's item_proto / mob_proto into this folder from the database tables, like Mysql2Proto."
                                    : "Needs an \"sql\" section in this folder's eterproto.json (see eterproto.json.sample).");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Add language...", nullptr, false, !tabs_.empty() && !binary_))
+            OpenAddLanguage();
+        ImGui::SetItemTooltip("A country folder with empty names files: every name falls back to the root names until it is translated.");
         ImGui::EndMenu();
     }
     // After Tools: the right-aligned profile / code page combos don't move.
@@ -1906,24 +1920,259 @@ void App::CreateNewWorkspace()
     saveMessage_ = "created " + std::to_string(written.size()) + " files in " + PathToUtf8(dir) + "; add rows with Edit > New row (Insert)";
 }
 
+bool App::IsBaseCountry(std::string_view country) const
+{
+    if (country == countriesBase_)
+        return true;
+    const auto* const locale = app::FindLocale(country);
+    return locale && locale == app::FindLocale(countriesBase_);
+}
+
 void App::DrawCountryPicker()
 {
     const auto font = ImGui::GetFontSize();
+    const auto flag = FlagSize();
     ImGui::TextDisabled("Country");
     ImGui::SetNextItemWidth(font * 5.0f);
-    const auto preview = picked_ < 0 ? std::string("(root)") : countries_[static_cast<std::size_t>(picked_)];
-    if (ImGui::BeginCombo("##country", preview.c_str(), ImGuiComboFlags_HeightLarge))
+    // The list is wider than the box: flag, code, language, code page and how many names the country has.
+    ImGui::SetNextWindowSizeConstraints({ font * 26.0f, 0.0f }, { FLT_MAX, FLT_MAX });
+    if (ImGui::BeginCombo("##country", nullptr, ImGuiComboFlags_HeightLarge | ImGuiComboFlags_CustomPreview))
     {
-        if (ImGui::Selectable("(root)", picked_ < 0))
+        // Names the active tab has per country (a line of its own in <country>\<names file>).
+        const auto* const tab = ActiveTab();
+        const auto total = tab ? tab->Table().Size() : 0;
+        const auto translated = [&](const std::string& country) -> std::optional<std::size_t> {
+            if (!tab)
+                return std::nullopt;
+            const auto& codes = tab->source->Countries();
+            const auto found = std::find(codes.begin(), codes.end(), country);
+            if (found == codes.end())
+                return std::nullopt;
+            const auto column = tab->source->CountryColumn(static_cast<std::size_t>(found - codes.begin()));
+            std::size_t own = 0;
+            for (std::size_t row = 0; row < total; ++row)
+                own += tab->Table().At(row)[column].extra != 0;
+            return own;
+        };
+        auto* const draw = ImGui::GetWindowDrawList();
+        const auto width = ImGui::GetContentRegionAvail().x;
+        const auto text = ImGui::GetColorU32(ImGuiCol_Text);
+        const auto dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+        const auto pad = ImGui::GetStyle().ItemInnerSpacing.x;
+        const auto codeX = flag.x + pad * 2;
+        const auto languageX = codeX + font * 3.0f;
+
+        if (ImGui::Selectable("##root", picked_ < 0, 0, { width, 0 }))
             PickCountry(-1);
+        {
+            const auto min = ImGui::GetItemRectMin();
+            const auto mid = min.y + (ImGui::GetItemRectSize().y - flag.y) * 0.5f;
+            draw->AddRect({ min.x, mid }, { min.x + flag.x, mid + flag.y }, dim);
+            draw->AddText({ min.x + codeX, min.y }, text, "(root)");
+            draw->AddText({ min.x + languageX + font * 1.0f, min.y }, dim, (tab ? tab->proto->namesFile + ", the fallback" : std::string("the fallback")).c_str());
+        }
+        ImGui::Separator();
+
+        // The base language first, then the others as they are.
+        std::vector<std::size_t> order;
         for (std::size_t i = 0; i < countries_.size(); ++i)
-            if (ImGui::Selectable(countries_[i].c_str(), picked_ == static_cast<int>(i)))
+            if (IsBaseCountry(countries_[i]))
+                order.insert(order.begin(), i);
+            else
+                order.push_back(i);
+        for (const auto i : order)
+        {
+            const auto& country = countries_[i];
+            const auto* const locale = app::FindLocale(country);
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable("##country", picked_ == static_cast<int>(i), 0, { width, 0 }))
                 PickCountry(static_cast<int>(i));
+            const auto hovered = ImGui::IsItemHovered();
+            ImGui::PopID();
+            const auto min = ImGui::GetItemRectMin();
+            const auto max = ImGui::GetItemRectMax();
+            DrawFlag(draw, { min.x, min.y + (max.y - min.y - flag.y) * 0.5f }, flag, country);
+            const std::string code(locale ? locale->code : std::string_view(country));
+            draw->AddText({ min.x + codeX, min.y }, text, code.c_str());
+            std::string language = locale ? std::string(locale->language) : std::string("Unknown code");
+            std::string detail = " \xC2\xB7 " + std::to_string(app::CountryCodepage(country, codepages_.locale)) + (locale ? "" : " (workspace)");
+            if (locale && country != locale->code)
+                detail += " \xC2\xB7 folder " + country;   // a full name (hongkong): the short code above, the folder here
+            draw->AddText({ min.x + languageX, min.y }, text, language.c_str());
+            draw->AddText({ min.x + languageX + ImGui::CalcTextSize(language.c_str()).x, min.y }, dim, detail.c_str());
+            auto right = max.x - pad * 2;   // clear of the popup's edge
+            if (const auto own = translated(country))
+            {
+                const auto count = std::to_string(*own) + " / " + std::to_string(total);
+                const auto size = ImGui::CalcTextSize(count.c_str());
+                right -= size.x;
+                // none yet: red; under 95 %: amber
+                const auto colour = *own == 0 && total > 0 ? IM_COL32(0xd9, 0x77, 0x6b, 0xff)
+                    : total > 0 && *own * 100 < total * 95 ? IM_COL32(0xe0, 0xb0, 0x4a, 0xff) : dim;
+                draw->AddText({ right, min.y }, colour, count.c_str());
+            }
+            if (IsBaseCountry(country))
+            {
+                const auto size = ImGui::CalcTextSize("base");
+                const ImVec2 badgeMax{ right - pad * 2, max.y - 1 };
+                const ImVec2 badgeMin{ badgeMax.x - size.x - pad * 2, min.y + 1 };
+                draw->AddRectFilled(badgeMin, badgeMax, ImGui::GetColorU32(ImGuiCol_Header), (badgeMax.y - badgeMin.y) * 0.5f);
+                draw->AddText({ badgeMin.x + pad, min.y }, text, "base");
+            }
+            if (hovered)
+                ImGui::SetTooltip("%s", locale ? (country + " = " + std::string(locale->code) + ", " + std::string(locale->language) + ", code page "
+                    + std::to_string(locale->codepage) + (IsBaseCountry(country) ? "\nthe default language (\"countries_base\")" : "")).c_str()
+                    : (country + ": not in the locale table; code page " + std::to_string(codepages_.locale) + " from the workspace").c_str());
+        }
+        ImGui::Separator();
+        if (ImGui::Selectable("+ Add language...", false, 0, { width, 0 }))
+            OpenAddLanguage();
         ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Whose names LOCALE_NAME shows and edits: (root) is %s, a country is <country>\\%s.\nGreyed names come from the root names (or the Korean name).",
             tabs_.front().proto->namesFile.c_str(), tabs_.front().proto->namesFile.c_str());
+    if (ImGui::BeginComboPreview())
+    {
+        if (picked_ < 0)
+            ImGui::TextUnformatted("(root)");
+        else
+        {
+            const auto& country = countries_[static_cast<std::size_t>(picked_)];
+            const auto* const locale = app::FindLocale(country);
+            const auto pos = ImGui::GetCursorScreenPos();
+            DrawFlag(ImGui::GetWindowDrawList(), { pos.x, pos.y + (ImGui::GetTextLineHeight() - flag.y) * 0.5f }, flag, country);
+            ImGui::SetCursorScreenPos({ pos.x + flag.x + ImGui::GetStyle().ItemInnerSpacing.x, pos.y });
+            ImGui::TextUnformatted(locale ? std::string(locale->code).c_str() : country.c_str());
+        }
+        ImGui::EndComboPreview();
+    }
+}
+
+void App::OpenAddLanguage()
+{
+    addSearch_[0] = 0;
+    addOther_[0] = 0;
+    addPick_.clear();
+    modal_ = "Add language";
+}
+
+void App::DrawAddLanguage()
+{
+    if (!ImGui::BeginPopupModal("Add language", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const auto font = ImGui::GetFontSize();
+    const auto flag = FlagSize();
+    const auto lower = [](std::string text) {
+        for (auto& c : text)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return text;
+    };
+    const auto present = [&](const app::LocaleInfo& locale) {
+        return std::any_of(countries_.begin(), countries_.end(), [&](const std::string& country) { return app::FindLocale(country) == &locale; });
+    };
+    const auto search = lower(addSearch_);
+    const auto matches = [&](const app::LocaleInfo& locale) {
+        if (search.empty())
+            return true;
+        if (std::string(locale.code).find(search) != std::string::npos || lower(std::string(locale.language)).find(search) != std::string::npos)
+            return true;
+        for (const auto& name : locale.Names())
+            if (std::string(name).find(search) != std::string::npos)
+                return true;
+        return false;
+    };
+
+    ImGui::TextDisabled("Search a language, a code or a full name (fr, france, hk, hongkong)");
+    ImGui::SetNextItemWidth(font * 30.0f);
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::InputText("##search", addSearch_, sizeof(addSearch_));
+
+    // A grid of buttons: flag, code, language; the picked one stays selected.
+    const ImVec2 cell(font * 10.0f, ImGui::GetFrameHeight() * 1.2f);
+    const auto grid = [&](bool main) {
+        auto column = 0;
+        auto shown = 0;
+        for (const auto& locale : app::Locales())
+        {
+            if (locale.main != main || present(locale) || !matches(locale))
+                continue;
+            if (column > 0)
+                ImGui::SameLine();
+            ImGui::PushID(locale.code.data());
+            const std::string code(locale.code);
+            if (ImGui::Selectable("##locale", addPick_ == code, ImGuiSelectableFlags_NoAutoClosePopups, cell))
+            {
+                addPick_ = code;
+                addOther_[0] = 0;
+            }
+            ImGui::PopID();
+            const auto min = ImGui::GetItemRectMin();
+            auto* const draw = ImGui::GetWindowDrawList();
+            const auto y = min.y + (cell.y - ImGui::GetTextLineHeight()) * 0.5f;
+            DrawFlag(draw, { min.x + 4, min.y + (cell.y - flag.y) * 0.5f }, flag, code);
+            draw->AddText({ min.x + 8 + flag.x, y }, ImGui::GetColorU32(ImGuiCol_Text), code.c_str());
+            draw->AddText({ min.x + 8 + flag.x + font * 1.6f, y }, ImGui::GetColorU32(ImGuiCol_TextDisabled), std::string(locale.language).c_str());
+            column = (column + 1) % 3;
+            ++shown;
+        }
+        if (shown == 0)
+            ImGui::TextDisabled(main ? "(every main language is in the workspace, or none matches)" : "(none matches)");
+    };
+    grid(true);
+    auto more = 0;
+    for (const auto& locale : app::Locales())
+        more += !locale.main && !present(locale) && matches(locale);
+    // Collapsed unless the search narrowed it down.
+    ImGui::SetNextItemOpen(!search.empty(), ImGuiCond_Always);
+    if (ImGui::CollapsingHeader(("More languages (" + std::to_string(more) + ")###more").c_str()))
+        grid(false);
+
+    ImGui::TextDisabled("Or a folder name of your own:");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(font * 10.0f);
+    if (ImGui::InputText("##other", addOther_, sizeof(addOther_)))
+        addPick_ = lower(addOther_);
+
+    ImGui::Separator();
+    const auto* const locale = addPick_.empty() ? nullptr : app::FindLocale(addPick_);
+    std::string names;
+    for (const auto& tab : tabs_)
+        names += (names.empty() ? "" : " and ") + addPick_ + "\\" + tab.proto->namesFile;
+    if (addPick_.empty())
+        ImGui::TextDisabled("Pick a language.");
+    else
+    {
+        ImGui::PushTextWrapPos(font * 34.0f);
+        ImGui::Text("Adds %s (%s): creates %s with only the header; every name falls back to the root names until it is translated. Code page %u.",
+            locale ? std::string(locale->language).c_str() : "an unknown code", addPick_.c_str(), names.c_str(),
+            app::CountryCodepage(addPick_, codepages_.locale));
+        ImGui::PopTextWrapPos();
+    }
+    const ImVec2 button(font * 8, 0);
+    ImGui::BeginDisabled(addPick_.empty());
+    if (ImGui::Button("Add", button))
+    {
+        ImGui::CloseCurrentPopup();
+        Guard([&] {
+            std::vector<const Proto*> protos;
+            for (const auto& tab : tabs_)
+                protos.push_back(tab.proto);
+            const auto added = app::AddCountry(folder_, addPick_, protos);
+            // Reopen on the new country.
+            settings_.recentCountries[PathToUtf8(folder_)] = added.folder;
+            Request(After::Reload);
+            saveMessage_ = "added " + added.folder + " (" + std::to_string(added.written.size()) + " names files"
+                + (added.listed ? ", listed in eterproto.json" : "") + ")";
+        });
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void App::DrawProfileAndCodepage()
@@ -2083,6 +2332,7 @@ void App::DrawModals()
         ImGui::Spacing();
     };
     const ImVec2 button(ImGui::GetFontSize() * 8, 0);
+    DrawAddLanguage();
     if (ImGui::BeginPopupModal("About EterProto ReMIX", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         const std::string version = std::string("EterProto ReMIX GUI ") + ETERPROTO_VERSION + (sizeof(void*) == 8 ? " (x64)" : " (x86)");

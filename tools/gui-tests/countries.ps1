@@ -279,6 +279,30 @@ exec findstr r207 "{WORK}\import-other\eterproto.json"
 close
 '@
 
+# Tools (139, 11) > Add language... (170, 143): the search "fr" leaves French as the first button (480, 351); Add
+# (515, 502) creates fr\ with header-only names files and reopens the folder on fr.
+$ws = Join-Path $work 'addlang'
+Seed $ws
+Run-Steps 'addlang' $ws @'
+frames 30
+click 139 11
+frames 5
+click 170 143
+frames 10
+type fr
+frames 10
+click 480 351
+frames 5
+shot {WORK}\14a-add-language.png
+click 515 502
+frames 40
+shot {WORK}\14a-added.png
+exec cmd /c if not exist "{WS}\fr\item_names.txt" exit 1
+exec cmd /c if not exist "{WS}\fr\mob_names.txt" exit 1
+close
+'@
+$ws = Join-Path $work 'source'
+
 # A client that keeps its countries in <pack>\locale\<country>: picking the pack folder reads its locale folder.
 & $cli pack all --countries --schema r156 --in $ws --out (Join-Path $work 'clientpack\locale') | Out-Null
 if ($LASTEXITCODE) { throw "packing the nested client failed (exit $LASTEXITCODE)" }

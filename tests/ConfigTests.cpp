@@ -175,7 +175,7 @@ TEST_CASE("codepage accepts the locale country codes")
         CHECK(config.foldRomanian == (std::string_view(country) == "ro"));
     }
     CHECK(eterproto::app::ParseConfig(R"({"codepage": "DE"})", ".").codepage == 1252);
-    CHECK_THROWS_WITH_AS(eterproto::app::ParseConfig(R"({"codepage": "xx"})", "."), doctest::Contains("ae, br, cz, de"), ConfigError);
+    CHECK_THROWS_WITH_AS(eterproto::app::ParseConfig(R"({"codepage": "xx"})", "."), doctest::Contains("ae, br, cn, cz, de"), ConfigError);
 }
 
 TEST_CASE("The default --in . is the same layer as the working folder")
@@ -251,7 +251,26 @@ TEST_CASE("Country code pages: br is known, unknown codes are nullopt")
 {
     CHECK(eterproto::app::FindCountryCodepage("br") == 1252u);
     CHECK(eterproto::app::FindCountryCodepage("RU") == 1251u);
-    CHECK_FALSE(eterproto::app::FindCountryCodepage("kr"));
+    CHECK(eterproto::app::FindCountryCodepage("kr") == 949u);         // the locale table has it now
+    CHECK(eterproto::app::FindCountryCodepage("hongkong") == 950u);   // full names too
+    CHECK_FALSE(eterproto::app::FindCountryCodepage("xyz"));
     CHECK(eterproto::app::IsKnownCountry("tr"));
+    CHECK(eterproto::app::IsKnownCountry("germany"));
     CHECK_FALSE(eterproto::app::IsKnownCountry("_out"));
+}
+
+TEST_CASE("codepage accepts a full locale name; romania folds like ro")
+{
+    using eterproto::app::ParseConfig;
+    CHECK(ParseConfig(R"({"codepage": "russia"})", ".").codepage == 1251u);
+    CHECK(ParseConfig(R"({"codepage": "romania"})", ".").foldRomanian);
+}
+
+TEST_CASE("countries_base names the default language; en when absent")
+{
+    using eterproto::app::ParseConfig;
+    CHECK(ParseConfig("{}", ".").CountriesBase() == "en");
+    CHECK(ParseConfig(R"({"countries_base": "DE"})", ".").CountriesBase() == "de");
+    CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_base": 3})", "."), doctest::Contains("\"countries_base\""), ConfigError);
+    CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_base": "../x"})", "."), doctest::Contains("\"countries_base\""), ConfigError);
 }
