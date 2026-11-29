@@ -168,6 +168,9 @@ public:
     void FindDuplicateTarget(ProtoTab& tab);
     // Edit > Delete rows: the selected rows (else the current one) in one undo step; the next row shown becomes current.
     void DeleteRows(ProtoTab& tab);
+    // The bar's minus: asks first, naming how many rows and which vnums.
+    void AskDeleteRows(ProtoTab& tab);
+    void DrawDeleteRows();
     Settings& Prefs() { return settings_; }
     // The row editor on the right; hidden, the grid takes the whole width. Remembered in the GUI settings.
     bool EditPanelShown() const noexcept { return settings_.editPanel; }

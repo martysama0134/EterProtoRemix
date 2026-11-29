@@ -1748,6 +1748,60 @@ void App::DuplicateRow(ProtoTab& tab)
     modal_ = "Duplicate rows";
 }
 
+void App::AskDeleteRows(ProtoTab& tab)
+{
+    const auto& table = tab.Table();
+    const auto any = (tab.current < table.Size() && !table.Deleted(tab.current))
+        || std::any_of(tab.selected.begin(), tab.selected.end(), [](char s) { return s != 0; });
+    if (any)
+        modal_ = "Delete rows?";
+}
+
+void App::DrawDeleteRows()
+{
+    if (!ImGui::BeginPopupModal("Delete rows?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    auto* const tab = ActiveTab();
+    std::vector<std::size_t> rows;
+    if (tab)
+    {
+        const auto& table = tab->Table();
+        for (const auto row : tab->view)
+            if (row < tab->selected.size() && tab->selected[row] && !table.Deleted(row))
+                rows.push_back(row);
+        if (rows.empty() && tab->current < table.Size() && !table.Deleted(tab->current))
+            rows.push_back(tab->current);
+    }
+    if (rows.empty())
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    const auto& table = tab->Table();
+    const auto key = tab->proto->key;
+    std::string vnums;
+    for (std::size_t i = 0; i < rows.size() && i < 8 && key != kNoColumn; ++i)
+        vnums += (i ? ", " : "") + std::to_string(table.At(rows[i])[key].number);
+    if (rows.size() > 8)
+        vnums += ", ... (" + std::to_string(rows.size() - 8) + " more)";
+    ImGui::Text("Delete %zu %s?", rows.size(), rows.size() == 1 ? "row" : "rows");
+    if (!vnums.empty())
+        ImGui::TextDisabled("vnum %s", vnums.c_str());
+    ImGui::TextDisabled("Ctrl+Z brings %s back until you close the folder.", rows.size() == 1 ? "it" : "them");
+    ImGui::Separator();
+    const ImVec2 button(ImGui::GetFontSize() * 8, 0);
+    if (ImGui::Button("Delete", button) || ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter))
+    {
+        ImGui::CloseCurrentPopup();
+        Guard([&] { DeleteRows(*tab); });
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void App::FindDuplicateTarget(ProtoTab& tab)
 {
     const auto group = app::GroupKeys(tab.Table(), dupRows_);
@@ -2646,6 +2700,7 @@ void App::DrawModals()
     const ImVec2 button(ImGui::GetFontSize() * 8, 0);
     DrawAddLanguage();
     DrawDuplicateRows();
+    DrawDeleteRows();
     if (ImGui::BeginPopupModal("About EterProto ReMIX", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         const std::string version = std::string("EterProto ReMIX GUI ") + ETERPROTO_VERSION + (sizeof(void*) == 8 ? " (x64)" : " (x86)");

@@ -404,5 +404,39 @@ if (-not $rows['400'] -or -not $rows['401']) { throw 'clipboard: the pasted rows
 if ($rows['400'][$ref] -ne '401') { throw 'clipboard: pasted 400 should refine into 401' }
 if (-not $rows['402'] -or $rows['402'][1] -ne 'Prova') { throw 'clipboard: the draft row 402 named Prova should be saved' }
 
+# The bar's minus (52, 815) asks first: Escape keeps item 11, Enter deletes it.
+$ws7 = Join-Path $work 'ws7'
+New-Item -ItemType Directory -Force $ws7 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws7
+Run-Steps 'delete-ask' $ws7 @'
+frames 20
+move 40 198
+frames 3
+click 40 198
+frames 5
+move 52 815
+frames 3
+click 52 815
+frames 10
+shot {WORK}\11-delete-ask.png
+key escape
+frames 5
+key ctrl+s
+frames 20
+exec cmd /c findstr /b /c:"11	" "{WORK}\ws7\item_proto.txt"
+move 52 815
+frames 3
+click 52 815
+frames 10
+key enter
+frames 10
+key ctrl+s
+frames 30
+close
+'@
+$kept = [IO.File]::ReadAllLines((Join-Path $ws7 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | ForEach-Object { ($_ -split "`t")[0] }
+if ($kept -contains '11') { throw 'delete-ask: item 11 should be deleted after Enter' }
+if ($kept -notcontains '10' -or $kept -notcontains '12') { throw 'delete-ask: items 10 and 12 should stay' }
+
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

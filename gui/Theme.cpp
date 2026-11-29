@@ -56,6 +56,10 @@ void ApplyTheme(const Theme& theme)
         ImGui::StyleColorsDark(&style);
     auto* const c = style.Colors;
     c[ImGuiCol_TextDisabled] = Rgb(theme.hint);
+    // A scrollbar seen at a glance: the hint grey at rest, brighter under the mouse, the accent while dragged.
+    c[ImGuiCol_ScrollbarGrab] = Rgb(theme.hint, 0.8f);
+    c[ImGuiCol_ScrollbarGrabHovered] = Rgb(theme.text, 0.65f);
+    c[ImGuiCol_ScrollbarGrabActive] = Accent(0.9f);
     if (&theme == &kThemes[0])
         return;
 
@@ -71,7 +75,6 @@ void ApplyTheme(const Theme& theme)
     c[ImGuiCol_TitleBgActive] = Rgb(theme.title);
     c[ImGuiCol_MenuBarBg] = Rgb(theme.title);
     c[ImGuiCol_ScrollbarBg] = Rgb(theme.bg);
-    c[ImGuiCol_ScrollbarGrab] = Rgb(theme.frameHover);
     c[ImGuiCol_CheckMark] = Accent(1.0f);
     c[ImGuiCol_SliderGrab] = Accent(0.8f);
     c[ImGuiCol_SliderGrabActive] = Accent(1.0f);

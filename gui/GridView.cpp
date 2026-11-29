@@ -600,8 +600,8 @@ void DrawRowBar(App& app, ProtoTab& tab)
     // While a new row is open only its check mark and cross work: add it or drop it first.
     if (BarButton("##new", BarIcon::Plus, keyed && !draft, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
         app.Guard([&] { app.NewRow(tab); });
-    if (BarButton("##delete", BarIcon::Minus, anySelected && !draft, "Delete the selected rows (Ctrl+Delete)"))
-        app.Guard([&] { app.DeleteRows(tab); });
+    if (BarButton("##delete", BarIcon::Minus, anySelected && !draft, "Delete the selected rows (asks first; Ctrl+Delete deletes at once)"))
+        app.Guard([&] { app.AskDeleteRows(tab); });
     if (BarButton("##post", BarIcon::Check, draft, "Add the new row: it takes its place in vnum order"))
         app.Guard([&] { app.CommitDraft(tab); });
     if (BarButton("##cancel", BarIcon::Cross, draft, "Drop the new row"))

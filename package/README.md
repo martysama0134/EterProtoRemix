@@ -112,7 +112,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - The bar under the grid: **+** New row (Insert) opens a new row with the first free vnum after the current row,
   shown last and marked `*` while you fill it in; the **check mark** adds it (it takes its place in vnum order), the
   **cross** drops it; while it is open, +, - and reload wait. **-** deletes the selected rows (Ctrl+Delete, also on a
-  row's right-click menu); the **arrow** reloads the files from disk (asking about unsaved edits first). Every change can be undone (Ctrl+Z / Ctrl+Y).
+  row's right-click menu, which delete at once; the bar's minus asks first); the **arrow** reloads the files from disk (asking about unsaved edits first). Every change can be undone (Ctrl+Z / Ctrl+Y).
 - **Ctrl+C / Ctrl+V** on the grid copy and paste tab-separated text, as spreadsheets and database tools do: Ctrl+C
   puts the selected rows on the clipboard, the shown columns in their order. Ctrl+V of lines with a cell for every
   shown column adds them as new rows (one undo step; when their vnums are taken they move together to the nearest
