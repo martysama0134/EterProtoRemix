@@ -41,6 +41,9 @@
   now opens a draft row with the first free vnum after the current row: it stays last, marked `*`, while you fill it
   in, and the check mark adds it in vnum order (the cross drops it); meanwhile new row, delete and reload wait. The
   bar's delete asks first (Ctrl+Delete still deletes at once).
+- **GUI: Open folder on a client** is no longer an error: a folder with packed item_proto / mob_proto and no txt opens
+  them, and a client's locale folder (or the pack folder with one) shows its countries with their flags and offers
+  Unpack client locales for it, or to open one country's packed files.
 - **GUI: the scrollbar shows at a glance** in every theme: light grey at rest, brighter under the mouse, the accent
   while dragged.
 - **GUI: Ctrl+C / Ctrl+V on the grid** as tab-separated text: whole rows (pasted as new rows, moved to the nearest

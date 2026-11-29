@@ -206,6 +206,7 @@ private:
         Profile,
         OpenText,
         OpenBinary,
+        OpenBinaries,   // every packed proto of afterPath_ (a folder)
         PackCountries,
         Import,
         New,
@@ -282,7 +283,20 @@ private:
     void DrainDrops();
     bool binary_ = false;   // the tabs come from packed files: Save writes txt files next to them
     // Unpack client locales: picks the client's locale folder and a destination, then shows what differs (Convert / Cancel).
-    void ImportLocales();
+    // clientDir: the client's locale (or pack) folder; empty asks for it.
+    void ImportLocales(const std::filesystem::path& clientDir = {});
+    // The packed protos of a folder, as when each is opened; false when it has none.
+    bool OpenFolderBinaries(const std::filesystem::path& dir);
+    // Open folder on a client's locale folder (country folders with packed protos, no txt): unpack it, or open one
+    // country's packed files.
+    struct ClientLocale
+    {
+        std::filesystem::path root;
+        std::vector<std::string> countries;
+        int pick = 0;
+    };
+    std::optional<ClientLocale> clientLocale_;
+    void DrawClientLocale();
     // Writes the shared txt and the names (backups kept), eterproto.json when the destination has none, and opens it.
     void RunImport();
     struct Import

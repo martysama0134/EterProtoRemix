@@ -323,6 +323,24 @@ exec cmd /c if not exist "{WORK}\import-pack\de\item_names.txt" exit 1
 close
 '@
 
+# Open folder on a client (packed files only, no txt) is no error: the pack folder offers to unpack its countries or
+# open one of them; a country folder opens its packed files.
+Run-Steps 'open-client' (Join-Path $work 'clientpack') @'
+frames 30
+shot {WORK}\14d-client-locale.png
+key escape
+frames 5
+close
+'@
+Run-Steps 'open-country' (Join-Path $work 'clientpack\locale\de') @'
+frames 30
+shot {WORK}\14e-country-packed.png
+close
+'@
+foreach ($name in 'open-client', 'open-country') {
+    if (Select-String -Path (Join-Path $work "$name.txt.log") -Pattern 'app error' -Quiet) { throw "${name}: the app showed an error (see $name.txt.log)" }
+}
+
 # "countries_out": Tools (139, 11) > Pack all countries (170, 58) writes into the client's <pack>\locale\<country>.
 $ws = Join-Path $work 'packout'
 Seed $ws

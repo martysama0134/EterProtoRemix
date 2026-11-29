@@ -213,6 +213,9 @@ void App::Continue()
     case After::OpenBinary:
         OpenBinary(afterPath_);
         break;
+    case After::OpenBinaries:
+        OpenFolderBinaries(afterPath_);
+        break;
     case After::Open:
         OpenFolder(afterPath_);
         break;
@@ -242,7 +245,7 @@ void App::Continue()
         PackCountries();
         break;
     case After::Import:
-        ImportLocales();
+        ImportLocales(afterPath_);
         break;
     case After::New:
         ShowNewWorkspace();
@@ -653,8 +656,34 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
                 continue;
             tabs.push_back(MakeTab(proto, SourceFor(proto, dir, {}, countries)));
         }
+        if (tabs.empty() && file.empty())
+        {
+            // No txt: the packed files of a client instead. Here: open them; in country folders (a client's locale
+            // folder, or a pack folder with one): offer to unpack them or to open one country.
+            std::vector<const Proto*> packed;
+            for (const auto* const proto : protos)
+                if (proto->binary)
+                    packed.push_back(proto);
+            if (OpenFolderBinaries(dir))
+            {
+                saveMessage_ += " (no txt in this folder: its packed files; File > Unpack client locales... turns a client into txt)";
+                return true;
+            }
+            const auto root = app::ClientLocaleRoot(dir, packed);
+            auto found = app::DetectCountries(root, packed, app::CountryFiles::Binary);
+            if (!found.empty())
+            {
+                clientLocale_ = ClientLocale{ root, std::move(found), 0 };
+                const auto base = std::find(clientLocale_->countries.begin(), clientLocale_->countries.end(), countriesBase_);
+                if (base != clientLocale_->countries.end())
+                    clientLocale_->pick = static_cast<int>(base - clientLocale_->countries.begin());
+                modal_ = "Client locale folder";
+                return false;
+            }
+        }
         if (tabs.empty())
-            throw std::runtime_error("no proto txt files of profile " + profile.id.name + " in " + PathToUtf8(dir));
+            throw std::runtime_error("no proto txt files of profile " + profile.id.name + " in " + PathToUtf8(dir)
+                + " (nor packed item_proto / mob_proto, nor country folders with them)");
 
         massUpdate_.Reset();
         ResetEditPanel();
@@ -1356,9 +1385,116 @@ void App::PackCountries()
     saveMessage_ = failed ? "pack all countries failed" : "packed " + std::to_string(countries_.size()) + " countries (" + std::to_string(backups) + " backups)";
 }
 
-void App::ImportLocales()
+bool App::OpenFolderBinaries(const std::filesystem::path& dir)
 {
-    const auto picked = PickFolder(window_, L"Pick the client's locale folder (the one with de, it, ... in it) or the pack folder that has it");
+    std::vector<std::filesystem::path> files;
+    std::error_code ec;
+    for (const auto* const name : { L"item_proto", L"mob_proto" })
+        if (std::filesystem::is_regular_file(dir / name, ec))
+            files.push_back(dir / name);
+    if (files.empty())
+        return false;
+    // The second joins the first: same folder, both packed.
+    for (const auto& file : files)
+        OpenBinary(file);
+    return true;
+}
+
+void App::DrawClientLocale()
+{
+    if (!ImGui::BeginPopupModal("Client locale folder", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    if (!clientLocale_ || clientLocale_->countries.empty())
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    auto& client = *clientLocale_;
+    const auto font = ImGui::GetFontSize();
+    const auto flag = FlagSize();
+    ImGui::PushTextWrapPos(font * 36);
+    ImGui::Text("%s is a client's locale folder: %zu countries with packed item_proto / mob_proto, and no txt to edit.",
+        PathToUtf8(client.root).c_str(), client.countries.size());
+    ImGui::PopTextWrapPos();
+    // The countries, flags in a row.
+    {
+        auto* const draw = ImGui::GetWindowDrawList();
+        auto at = ImGui::GetCursorScreenPos();
+        const auto right = at.x + font * 36;
+        const auto step = flag.x + ImGui::CalcTextSize("www").x;
+        auto x = at.x;
+        for (const auto& country : client.countries)
+        {
+            if (x + step > right)
+            {
+                x = at.x;
+                at.y += ImGui::GetTextLineHeightWithSpacing();
+            }
+            DrawFlag(draw, { x, at.y + (ImGui::GetTextLineHeight() - flag.y) * 0.5f }, flag, country);
+            draw->AddText({ x + flag.x + 3, at.y }, ImGui::GetColorU32(ImGuiCol_TextDisabled), country.c_str());
+            x += step;
+        }
+        ImGui::Dummy({ font * 36, at.y - ImGui::GetCursorScreenPos().y + ImGui::GetTextLineHeightWithSpacing() });
+    }
+    ImGui::Separator();
+    const ImVec2 button(font * 12, 0);
+    if (ImGui::Button("Unpack client locales...", button))
+    {
+        ImGui::CloseCurrentPopup();
+        Request(After::Import, client.root);
+    }
+    ImGui::SameLine();
+    ImGui::PushTextWrapPos(font * 37);
+    ImGui::TextDisabled("Every country into one shared txt and a names file per country, in a folder you pick: the way to edit them.");
+    ImGui::PopTextWrapPos();
+
+    ImGui::Spacing();
+    const auto& picked = client.countries[static_cast<std::size_t>(client.pick)];
+    // The label leaves room for the flag, drawn over the frame once the combo is drawn.
+    const auto space = std::max(1.0f, ImGui::CalcTextSize(" ").x);
+    const auto label = std::string(static_cast<std::size_t>(std::ceil((flag.x + 8) / space)), ' ') + picked;
+    const auto comboAt = ImGui::GetCursorScreenPos();
+    ImGui::SetNextItemWidth(font * 6);
+    if (ImGui::BeginCombo("##country", label.c_str()))
+    {
+        for (std::size_t i = 0; i < client.countries.size(); ++i)
+        {
+            ImGui::PushID(static_cast<int>(i));
+            const auto selected = static_cast<int>(i) == client.pick;
+            if (ImGui::Selectable("##c", selected))
+                client.pick = static_cast<int>(i);
+            const auto min = ImGui::GetItemRectMin();
+            DrawFlag(ImGui::GetWindowDrawList(), { min.x, min.y + (ImGui::GetTextLineHeight() - flag.y) * 0.5f }, flag, client.countries[i]);
+            ImGui::GetWindowDrawList()->AddText({ min.x + flag.x + 4, min.y }, ImGui::GetColorU32(ImGuiCol_Text), client.countries[i].c_str());
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    {
+        const auto pad = ImGui::GetStyle().FramePadding;
+        DrawFlag(ImGui::GetWindowDrawList(), { comboAt.x + pad.x, comboAt.y + pad.y + (ImGui::GetTextLineHeight() - flag.y) * 0.5f }, flag, picked);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Open its packed files", { font * 12 - font * 6 - ImGui::GetStyle().ItemSpacing.x + font * 6, 0 }))
+    {
+        ImGui::CloseCurrentPopup();
+        Request(After::OpenBinaries, client.root / app::PathFromUtf8(picked));
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("View or edit one country's item_proto / mob_proto as they are.");
+
+    ImGui::Separator();
+    if (ImGui::Button("Cancel", { font * 8, 0 }) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void App::ImportLocales(const std::filesystem::path& clientDir)
+{
+    const auto picked = clientDir.empty()
+        ? PickFolder(window_, L"Pick the client's locale folder (the one with de, it, ... in it) or the pack folder that has it")
+        : std::optional<std::filesystem::path>(clientDir);
     if (!picked)
         return;
     const auto dest = PickFolder(window_, L"Pick the folder for the shared txt files and the country names");
@@ -2701,6 +2837,7 @@ void App::DrawModals()
     DrawAddLanguage();
     DrawDuplicateRows();
     DrawDeleteRows();
+    DrawClientLocale();
     if (ImGui::BeginPopupModal("About EterProto ReMIX", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         const std::string version = std::string("EterProto ReMIX GUI ") + ETERPROTO_VERSION + (sizeof(void*) == 8 ? " (x64)" : " (x86)");

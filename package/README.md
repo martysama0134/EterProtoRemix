@@ -151,7 +151,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   every country into its folder (asking about unsaved edits first). File > Unpack client locales... reads a client's
   `locale` folder, shows how the countries differ, and writes the shared layout into a folder of your choice (with an
   `eterproto.json` naming the profile when it has none; a folder whose `eterproto.json` names another profile is
-  refused).
+  refused). Open folder on a client works too: a folder with packed item_proto / mob_proto and no txt opens them, and
+  a client's locale (or pack) folder offers Unpack client locales for it, or to open one country's packed files.
 
 NAME is shown as Korean (code page 949) and LOCALE_NAME in the code page picked at the top right (the list names the
 countries of each code page; `1250 ro` also writes ș ț as ş ţ). Names you don't
