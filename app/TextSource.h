@@ -82,6 +82,8 @@ public:
     std::size_t CountryColumn(std::size_t index) const noexcept { return proto_->columns.size() + index; }
     // The name a country cell without its own line shows: the root name (or the Korean one) and where it came from.
     std::pair<std::string, NameFrom> Fallback(std::size_t row, std::size_t countryIndex) const;
+    // The root names file was there when opened (or has been saved since).
+    bool HasRootNames() const noexcept { return names_.has_value(); }
     // "Use fallback": drops the country's own name for the row (one undoable edit).
     void ClearName(std::size_t row, std::size_t column);
     // The country's names file as Save would write it; empty when there is no file and nothing to put in one.

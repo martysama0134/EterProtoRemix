@@ -111,8 +111,8 @@ Settings Settings::Load()
             settings.maximized = maximized->Bool();
         if (const auto* const panel = document.Find("edit_panel"); panel && panel->IsBool())
             settings.editPanel = panel->Bool();
-        if (const auto* const korean = document.Find("show_korean"); korean && korean->IsBool())
-            settings.showKorean = korean->Bool();
+        if (const auto* const korean = document.Find("korean_names"); korean && korean->IsBool())
+            settings.koreanNames = korean->Bool();
         if (const auto* const theme = document.Find("theme"); theme && theme->IsString())
             settings.theme = theme->String();
     }
@@ -131,7 +131,7 @@ void Settings::Save() const
     std::error_code ignored;
     std::filesystem::create_directories(folder, ignored);
     std::string out = "{\n  \"width\": " + std::to_string(width) + ",\n  \"height\": " + std::to_string(height) + ",\n  \"maximized\": " + (maximized ? "true" : "false")
-        + ",\n  \"edit_panel\": " + (editPanel ? "true" : "false") + ",\n  \"show_korean\": " + (showKorean ? "true" : "false")
+        + ",\n  \"edit_panel\": " + (editPanel ? "true" : "false") + ",\n  \"korean_names\": " + (koreanNames ? "true" : "false")
         + ",\n  \"theme\": " + Escape(theme) + ",\n";
     const auto list = [&out](const char* name, const std::vector<std::string>& items, bool last) {
         out += std::string("  \"") + name + "\": [";

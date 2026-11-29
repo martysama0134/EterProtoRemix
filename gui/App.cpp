@@ -565,8 +565,6 @@ std::vector<std::size_t> App::ShownColumns(const ProtoTab& tab) const
 {
     auto columns = DisplayColumns(*tab.proto);
     const auto& proto = *tab.proto;
-    if (!settings_.showKorean && proto.localeFallback != kNoColumn && proto.localeFallback != proto.key && proto.locale != kNoColumn)
-        columns.erase(std::remove(columns.begin(), columns.end(), proto.localeFallback), columns.end());
     const auto count = tab.source->Countries().size();
     if (count == 0)
         return columns;
@@ -605,11 +603,13 @@ void App::PickCountry(int index)
     ApplyColumns();
 }
 
-void App::ShowKorean(bool show)
+void App::UseKoreanNames(bool korean)
 {
-    settings_.showKorean = show;
+    settings_.koreanNames = korean;
     settings_.Save();
-    ApplyColumns();
+    codepages_.text = korean ? 949u : codepages_.locale;
+    for (auto& tab : tabs_)
+        tab.filterDirty = true;
 }
 
 void App::ShowAllCountries(bool all)
@@ -722,7 +722,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         profile_ = std::move(profile);
         search_ = workspace.search;
         profiles_ = app::ListProfiles(search_);
-        codepages_ = app::Codepages{ 949, workspace.config.codepage, workspace.config.foldRomanian };
+        codepages_ = app::Codepages{ settings_.koreanNames ? 949u : workspace.config.codepage, workspace.config.codepage, workspace.config.foldRomanian };
         countries_ = countries;
         countriesBase_ = workspace.config.CountriesBase();
         allCountries_ = false;
@@ -930,7 +930,7 @@ void App::OpenBinary(const std::filesystem::path& path)
     profile_ = std::move(profile);
     search_ = workspace.search;
     profiles_ = app::ListProfiles(search_);
-    codepages_ = app::Codepages{ 949, workspace.config.codepage, workspace.config.foldRomanian };
+    codepages_ = app::Codepages{ settings_.koreanNames ? 949u : workspace.config.codepage, workspace.config.codepage, workspace.config.foldRomanian };
     countries_.clear();
     allCountries_ = false;
     picked_ = -1;
@@ -2510,7 +2510,10 @@ void App::DrawCountryPicker()
             else
                 draw->AddRect({ min.x, mid }, { min.x + flag.x, mid + flag.y }, dim);
             draw->AddText({ min.x + codeX, min.y }, text, "(root)");
-            draw->AddText({ min.x + languageX + font * 1.0f, min.y }, dim, (tab ? tab->proto->namesFile + ", the fallback" : std::string("the fallback")).c_str());
+            const auto rootText = !tab ? std::string("the fallback")
+                : tab->source->HasRootNames() ? tab->proto->namesFile + ", the fallback"
+                                              : "no " + tab->proto->namesFile + ": shows NAME (what a pack writes)";
+            draw->AddText({ min.x + languageX + font * 1.0f, min.y }, dim, rootText.c_str());
         }
         ImGui::Separator();
 
@@ -2823,6 +2826,8 @@ void App::DrawProfileAndCodepage()
             if (ImGui::Selectable(choice.label, codepages_.locale == choice.codepage && codepages_.foldRomanian == choice.foldRomanian))
             {
                 codepages_.locale = choice.codepage;
+                if (!settings_.koreanNames)
+                    codepages_.text = choice.codepage;
                 codepages_.foldRomanian = choice.foldRomanian;
                 for (auto& tab : tabs_)
                     tab.filterDirty = true;

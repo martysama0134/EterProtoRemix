@@ -229,12 +229,12 @@ void DrawFilterBar(App& app, ProtoTab& tab)
             ImGui::SetTooltip("Only rows whose shown country name comes from the root names or the Korean name.");
     }
     ImGui::SameLine();
-    auto korean = app.KoreanShown();
+    auto korean = app.KoreanNames();
     if (ImGui::Checkbox("KR", &korean))
-        app.ShowKorean(korean);
+        app.UseKoreanNames(korean);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Show the Korean NAME column (ITEM_NAME(K) in the item txt).\n"
-                          "A vnum with no name of its own shows that Korean name in grey under LOCALE_NAME: a pack writes it there.");
+        ImGui::SetTooltip("NAME (ITEM_NAME(K) in the item txt) read and written as Korean, code page 949.\n"
+                          "Untick when this server keeps other text there: NAME then uses LOCALE_NAME's code page.");
     if (changed)
         tab.filterDirty = true;
 

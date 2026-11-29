@@ -184,9 +184,9 @@ public:
     void PickCountry(int index);
     void ShowAllCountries(bool all);
     bool AllCountries() const noexcept { return allCountries_; }
-    // The Korean NAME column (ITEM_NAME(K), NAME): the KR toggle shows or hides it.
-    void ShowKorean(bool show);
-    bool KoreanShown() const noexcept { return settings_.showKorean; }
+    // KR: NAME (ITEM_NAME(K) in the item txt) read and written as Korean (949); off, in LOCALE_NAME's code page.
+    void UseKoreanNames(bool korean);
+    bool KoreanNames() const noexcept { return settings_.koreanNames; }
     // The language the root names are in when no country folder is it ("countries_base", en by default): its flag
     // marks (root) and the root's LOCALE_NAME header. Empty when that language has a folder of its own.
     std::string RootLanguage() const;
