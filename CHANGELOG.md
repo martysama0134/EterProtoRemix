@@ -48,6 +48,12 @@
 - **GUI: Open folder on a client** is no longer an error: a folder with packed item_proto / mob_proto and no txt opens
   them, and a client's locale folder (or the pack folder with one) shows its countries with their flags and offers
   Unpack client locales for it, or to open one country's packed files.
+- **GUI: the condition builder filters live:** the grid's Where line is what it said before AND the built condition,
+  as you change it; Set as Where / Add to Where are gone (Mass update keeps Add to WHERE). The + that adds a
+  condition sits at the end of the last row, like the Sort panel's + and Apply.
+- **GUI: country mode opens on the default language** when it has a folder (else `(root)`, marked with its flag in
+  the Country list and the LOCALE_NAME header); **All** next to the Country list switches the all-countries columns.
+- **GUI: undo and redo** buttons on the bar under the grid.
 - **GUI: the scrollbar shows at a glance** in every theme: light grey at rest, brighter under the mouse, the accent
   while dragged.
 - **GUI: Ctrl+C / Ctrl+V on the grid** as tab-separated text: whole rows (pasted as new rows, moved to the nearest

@@ -95,11 +95,13 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   column, operator (`=`, `<`, contains, begins with, is empty, is between, is in list, has...: only those the column
   can run) and value. The `...` after a value lists the column's tokens or the values its rows have, with a search
   (Enter takes the first); for "is in list" tick several. Rows join with AND or OR (click to switch), and an unticked
-  row is left out. It shows the condition and how many rows match; Set as Where replaces the Where line, Add to Where
-  adds to it with AND. Right-click a cell > Filter adds a condition on its value (`ITEM_TYPE = ITEM_WEAPON`,
+  row is left out; the + at the end of the last row adds one. The grid filters as you build: the Where line becomes
+  what it said before the builder opened AND the built condition; Filter again closes the builder (typing in the
+  Where line closes it too). Right-click a cell > Filter adds a condition on its value (`ITEM_TYPE = ITEM_WEAPON`,
   `AI_FLAG HAS AGGR`, `GOLD >= 100`...).
 - **Sort by several columns:** Shift+click more headers, or Sort next to Filter: rows of column and ASC / DESC,
-  moved up and down with the arrows, unticked to leave one out; Apply sorts the grid (the headers show the order).
+  moved up and down with the arrows, unticked to leave one out; + and Apply at the end of the last row add a column and
+  sort the grid (the headers show the order).
 - Items have no LEVEL column, but the builder and the Sort panel list **LEVEL** first (in the accent colour): the
   value of the item's LEVEL limit, 0 when it has none.
 - Edit cells in the grid, as in a database tool: click a cell, then double-click it, press Enter or F2, or just type
@@ -112,7 +114,7 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - The bar under the grid: **+** New row (Insert) opens a new row with the first free vnum after the current row,
   shown last and marked `*` while you fill it in; the **check mark** adds it (it takes its place in vnum order), the
   **cross** drops it; while it is open, +, - and reload wait. **-** deletes the selected rows (Ctrl+Delete, also on a
-  row's right-click menu, which delete at once; the bar's minus asks first); the **arrow** reloads the files from disk (asking about unsaved edits first). Every change can be undone (Ctrl+Z / Ctrl+Y).
+  row's right-click menu, which delete at once; the bar's minus asks first); the **arrow** reloads the files from disk (asking about unsaved edits first); the curved arrows undo and redo. Every change can be undone (Ctrl+Z / Ctrl+Y).
 - **Ctrl+C / Ctrl+V** on the grid copy and paste tab-separated text, as spreadsheets and database tools do: Ctrl+C
   puts the selected rows on the clipboard, the shown columns in their order. Ctrl+V of lines with a cell for every
   shown column adds them as new rows (one undo step; when their vnums are taken they move together to the nearest
@@ -143,8 +145,10 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   the country's flag, language and code page, how many names it has translated (red when none, amber below 95%) and
   "base" on the default language (`"countries_base"`, first in the list). Names a
   country doesn't have are greyed (they come from the root names, else the Korean name) and "missing names" shows
-  only those rows. A country field you edit gets its own name; "Use fallback" drops it again. View > All countries
-  shows every country as a column, its flag in the header. Tools > Add language... (also at the bottom of the
+  only those rows. A country field you edit gets its own name; "Use fallback" drops it again. A folder opens on the
+  default language when it has a folder of its own (else on `(root)`, marked with that language's flag); then on the
+  country you picked last. **All** next to the Country list (or View > All countries) shows every country as a
+  column, its flag in the header. Tools > Add language... (also at the bottom of the
   Country list) creates a country: pick a main language (the others are under More languages, search by code,
   language or full name) or type a folder name of your own; its names files start with just the header, so every
   name falls back to the root names until translated, and it is added to `"countries"` when that is a list. Save writes the txt and every changed names file. Tools > Pack all countries packs
