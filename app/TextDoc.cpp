@@ -1,6 +1,10 @@
 #include "TextDoc.h"
 
 #include <eterproto/Text.h>
+#include <eterproto/Tsv.h>
+
+#include <algorithm>
+#include <cstdint>
 
 #include <stdexcept>
 
@@ -130,6 +134,62 @@ std::string_view TextDoc::RecordText(std::size_t index) const
 std::string_view TextDoc::Newline() const noexcept
 {
     return crlf_ ? "\r\n" : "\n";
+}
+
+std::optional<SortedText> SortRecordsByKey(const TextDoc& doc, std::size_t keyCell)
+{
+    const auto count = doc.RecordCount();
+    if (count < 3)
+        return std::nullopt;
+    std::vector<std::uint64_t> keys(count, 0);
+    auto ordered = true;
+    for (std::size_t record = 1; record < count; ++record)
+    {
+        const auto table = TsvTable::Parse(doc.RecordText(record));
+        if (table.RowCount() == 0 || table.Row(0).size() <= keyCell)
+            return std::nullopt;
+        const auto cell = TrimChars(table.Row(0)[keyCell], " ");
+        std::size_t digits = 0;
+        std::uint64_t key = 0;
+        for (; digits < cell.size() && digits < 18 && cell[digits] >= '0' && cell[digits] <= '9'; ++digits)
+            key = key * 10 + static_cast<std::uint64_t>(cell[digits] - '0');
+        if (digits == 0)
+            return std::nullopt;
+        keys[record] = key;
+        ordered = ordered && (record == 1 || keys[record - 1] <= key);
+    }
+    if (ordered)
+        return std::nullopt;
+
+    // Each data record with the lines between it and the record before it; endings kept, a missing last one added.
+    const auto lines = [&](std::size_t from, std::size_t to) {
+        std::string text;
+        for (auto line = from; line < to; ++line)
+        {
+            text += doc.Content(line);
+            const auto ending = doc.Ending(line);
+            text += ending.empty() ? doc.Newline() : ending;
+        }
+        return text;
+    };
+    const auto endOf = [&](std::size_t record) { return doc.RecordAt(record).firstLine + doc.RecordAt(record).lineCount; };
+    std::vector<std::size_t> order(count - 1);
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i + 1;
+    std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return keys[a] < keys[b]; });
+
+    SortedText sorted;
+    sorted.newIndexOf.assign(count, 0);
+    sorted.text = lines(0, endOf(0));
+    for (std::size_t i = 0; i < order.size(); ++i)
+    {
+        sorted.text += lines(endOf(order[i] - 1), endOf(order[i]));
+        sorted.newIndexOf[order[i]] = i + 1;
+    }
+    sorted.text += lines(endOf(count - 1), doc.LineCount());
+    if (doc.LineCount() && doc.Ending(doc.LineCount() - 1).empty())
+        sorted.text.resize(sorted.text.size() - doc.Newline().size());
+    return sorted;
 }
 
 std::string Render(const TextDoc& doc, std::span<const RecordPatch> patches, std::span<const std::string> appended)

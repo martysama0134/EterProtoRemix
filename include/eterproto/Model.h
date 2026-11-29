@@ -5,11 +5,13 @@
 #include "Row.h"
 #include "Tokens.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -174,6 +176,20 @@ inline void RunRules(const Proto& proto, Row& row, const LoadInfo& info, Context
     for (const auto& rule : proto.rules)
         if (rule.Applies(info.source))
             rule.run(proto, rule, row, info, ctx);
+}
+
+// Row indexes in ascending key (vnum) order, stable for equal keys: txt and SQL are always written in this order
+// (some servers stop reading at a vnum lower than the one before it).
+inline std::vector<std::size_t> KeyOrder(const Proto& proto, std::span<const Row> rows)
+{
+    std::vector<std::size_t> order(rows.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    if (proto.key != kNoColumn)
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            return rows[a][proto.key].number < rows[b][proto.key].number;
+        });
+    return order;
 }
 
 }

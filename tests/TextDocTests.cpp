@@ -118,3 +118,23 @@ TEST_CASE("Whole, remove and append")
     two[1].cells = { { 1, "A" } };
     CHECK(Render(TextDoc("V\tN\r\n1\tx\r\n2\ty\r\n"), two, {}) == "V\tN\r\n1\tA\r\n2\tB\r\n");
 }
+
+TEST_CASE("Records sort by the number at the start of their key cell; lines before a record move with it")
+{
+    using eterproto::app::SortRecordsByKey;
+    const TextDoc doc("VNUM\tNAME\r\n102\tBear\r\n# wolves\r\n101\tWolf\r\n20~30\tRange\r\n");
+    const auto sorted = SortRecordsByKey(doc, 0);
+    REQUIRE(sorted);
+    CHECK(sorted->text == "VNUM\tNAME\r\n20~30\tRange\r\n# wolves\r\n101\tWolf\r\n102\tBear\r\n");
+    // Old record index -> new: the header stays first.
+    CHECK(sorted->newIndexOf == std::vector<std::size_t>{ 0, 3, 2, 1 });
+
+    // Already in order, or a key that is not a number: nothing to do.
+    CHECK_FALSE(SortRecordsByKey(TextDoc("VNUM\tNAME\r\n101\tWolf\r\n101\tWolf 2\r\n102\tBear\r\n"), 0));
+    CHECK_FALSE(SortRecordsByKey(TextDoc("VNUM\tNAME\r\n102\tBear\r\nabc\tWolf\r\n101\tDog\r\n"), 0));
+
+    // The key cell may be another one; equal keys keep their order; a file without a final newline keeps none.
+    const auto second = SortRecordsByKey(TextDoc("A\tVNUM\nx\t5\ny\t3\nz\t3"), 1);
+    REQUIRE(second);
+    CHECK(second->text == "A\tVNUM\ny\t3\nz\t3\nx\t5");
+}

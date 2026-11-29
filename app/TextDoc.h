@@ -64,4 +64,15 @@ private:
 // ends with a newline only if the input's last line did (an empty input counts as ending with one).
 std::string Render(const TextDoc& doc, std::span<const RecordPatch> patches, std::span<const std::string> appended);
 
+// The records after the first (the header) in ascending order of the number at the start of their key cell (kit cell
+// index; "100~200" sorts as 100), stable for equal keys. Comment and blank lines move with the record after them;
+// those after the last record stay at the end. Every record keeps its bytes.
+struct SortedText
+{
+    std::string text;
+    std::vector<std::size_t> newIndexOf;   // old record index -> new
+};
+// nullopt when the records are already in order, or when a key is not a number (the file is left as it is).
+std::optional<SortedText> SortRecordsByKey(const TextDoc& doc, std::size_t keyCell);
+
 }

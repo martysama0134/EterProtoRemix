@@ -261,9 +261,9 @@ std::string RenderText(const Proto& proto, const std::vector<Row>& rows)
 {
     std::string text = TextHeader(proto);
     text += kNewline;
-    for (const auto& row : rows)
+    for (const auto index : KeyOrder(proto, rows))
     {
-        WriteTextRow(proto, row, text);
+        WriteTextRow(proto, rows[index], text);
         text += kNewline;
     }
     return text;
@@ -273,8 +273,9 @@ std::string RenderNames(const Proto& proto, const std::vector<Row>& rows)
 {
     std::string names = "VNUM\tLOCALE_NAME";
     names += kNewline;
-    for (const auto& row : rows)
+    for (const auto index : KeyOrder(proto, rows))
     {
+        const auto& row = rows[index];
         AppendInteger(names, row[proto.key].number);
         names += '\t';
         AppendTextCell(names, row[proto.locale].text, true);

@@ -670,8 +670,24 @@ std::string TextSource::RenderNames(bool normalized) const
 
 SaveResult TextSource::Save(const SaveOptions& options)
 {
-    const auto protoText = RenderProto(options.normalized);
-    const auto namesText = RenderNames(options.normalized);
+    // Files are written in ascending vnum order: added and renumbered rows land in their place, and a file that was
+    // out of order is put in order (each line keeps its bytes).
+    const auto sortByKey = [](std::string& text, std::size_t keyCell) {
+        std::vector<std::size_t> newIndexOf;
+        if (text.empty() || keyCell == kNoColumn)
+            return newIndexOf;
+        if (auto sorted = SortRecordsByKey(TextDoc(text), keyCell))
+        {
+            text = std::move(sorted->text);
+            newIndexOf = std::move(sorted->newIndexOf);
+        }
+        return newIndexOf;
+    };
+    auto protoText = RenderProto(options.normalized);
+    const auto protoMoved = sortByKey(protoText, proto_->key == kNoColumn ? kNoColumn : TextIndexes(*proto_)[proto_->key]);
+    auto namesText = RenderNames(options.normalized);
+    if (proto_->locale != kNoColumn && proto_->key != kNoColumn)
+        sortByKey(namesText, 0);
     const auto writeProto = pendingWrite_ || protoText != doc_.Bytes();
     const auto writeNames = !namesText.empty() && (pendingWrite_ || !names_ || namesText != names_->Bytes());
     std::vector<std::string> countryTexts;
@@ -679,6 +695,7 @@ SaveResult TextSource::Save(const SaveOptions& options)
     for (std::size_t i = 0; i < countries_.size(); ++i)
     {
         countryTexts.push_back(RenderCountry(i, options.normalized));
+        sortByKey(countryTexts.back(), 0);
         const auto& doc = countries_[i].doc;
         writeCountry.push_back(!countryTexts.back().empty() && (!doc || countryTexts.back() != doc->Bytes()));
     }
@@ -804,6 +821,10 @@ SaveResult TextSource::Save(const SaveOptions& options)
             if (table_.Added(row))
                 recordOf[row] = next++;
     }
+    if (!protoMoved.empty())
+        for (auto& record : recordOf)
+            if (record != kNoColumn)
+                record = protoMoved.at(record);
     recordOf_ = std::move(recordOf);
 
     if (writeProto)

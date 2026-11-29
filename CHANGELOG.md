@@ -28,6 +28,11 @@
   folder with names files holding just the header (every name falls back to the root names until translated), adds
   it to `"countries"` when `eterproto.json` lists them, and reopens on it.
 - **GUI: two more themes**, colours only: Black (neutral greys) and Neon Noir (dark violet and pink).
+- **txt, names files and SQL are always written in ascending vnum order** (equal vnums keep their order): unpack,
+  convert, Export SQL and Copy rows as SQL, Pack all countries / unpack --countries, and every save of a txt (GUI
+  and `update`). A save puts added and renumbered rows in their place and a file that was out of order in order;
+  each line keeps its bytes and a comment line moves with the row under it. A file with a key that is not a number
+  is left in its order. Binaries are unchanged (a profile's `"sort"` still decides them).
 
 ## 2.4.0
 

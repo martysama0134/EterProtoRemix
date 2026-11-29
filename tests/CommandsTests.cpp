@@ -122,8 +122,12 @@ TEST_CASE("Mob rows keep txt order and the mob text conventions")
     CHECK(loaded[0][0].number == 102);
     CHECK(loaded[1][4].number == 0);
 
+    // The txt is written in vnum order.
     eterproto::app::SaveText(mob, loaded, paths, report);
-    CHECK(*eterproto::ReadFile(paths.Text()) == kMobText);
+    CHECK(*eterproto::ReadFile(paths.Text()) ==
+          "VNUM\tNAME\tRANK\tSIZE\tAI_FLAG\tDAM_MULTIPLY\r\n"
+          "101\tDog\tPAWN\t\t\t1.0\r\n"
+          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t1.4\r\n");
 }
 
 TEST_CASE("Strict load names the file row and token")
@@ -463,10 +467,11 @@ TEST_CASE("update changes the txt and keeps a backup")
     CHECK(result.out.find("mob: 1 rows match, 1 cells change, 0 clamped") != std::string::npos);
     CHECK(result.out.find("  VNUM 102  DAM_MULTIPLY 1.4 -> 2.8") != std::string::npos);
     CHECK(result.out.find("saved mob_proto.txt (backup mob_proto.txt.bak-") != std::string::npos);
+    // Saved in vnum order.
     CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt") ==
           "VNUM\tNAME\tRANK\tSIZE\tAI_FLAG\tDAM_MULTIPLY\r\n"
-          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t2.8\r\n"
-          "101\tDog\tPAWN\t\t\t1.0\r\n");
+          "101\tDog\tPAWN\t\t\t1.0\r\n"
+          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t2.8\r\n");
     CHECK(Backups(dir.Path()) == 1);
 
     const auto noBackup = RunUpdate(dir.Path(), { "UPDATE mob SET DAM_MULTIPLY = 3 WHERE VNUM = 101", "--no-backup" });
@@ -517,7 +522,7 @@ TEST_CASE("Non-ASCII --in paths work")
     Seed(dir);
     const auto result = RunUpdate(dir, { "UPDATE mob SET DAM_MULTIPLY = 5 WHERE VNUM = 101" });
     CHECK(result.exitCode == 0);
-    CHECK(eterproto::ReadFile(dir / "mob_proto.txt")->ends_with("101\tDog\tPAWN\t\t\t5.0\r\n"));
+    CHECK(eterproto::ReadFile(dir / "mob_proto.txt")->find("101\tDog\tPAWN\t\t\t5.0\r\n") != std::string::npos);
 }
 
 namespace {
@@ -941,10 +946,10 @@ TEST_CASE("--schema r207 unpacks and packs Snappy 292, --write-struct and --comp
     CHECK(written({}) == std::make_pair(std::string("r292"), std::string("snappy")));
     CHECK(written({ "--write-struct", "mob=r284" }) == std::make_pair(std::string("r284"), std::string("snappy")));
     CHECK(written({ "--compress", "lzo" }) == std::make_pair(std::string("r292"), std::string("lzo")));
-    // The unsorted record order survives (102 before 101).
+    // The binary holds 102 before 101; the txt is written in vnum order all the same.
     const auto rows = ParseOut(RunIsolated(dir.Path(), { "unpack", "mob", "--schema", "r207", "--in", folder, "--out", folder, "--json" }));
     CHECK(Field(Field(rows, "protos").Items().at(0), "layout").String() == "r292");
-    CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt")->find("\n102\t") < eterproto::ReadFile(dir.Path() / "mob_proto.txt")->find("\n101\t"));
+    CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt")->find("\n101\t") < eterproto::ReadFile(dir.Path() / "mob_proto.txt")->find("\n102\t"));
 }
 
 TEST_CASE("Bad --write-struct values are usage errors and nothing is written")

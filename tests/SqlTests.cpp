@@ -159,6 +159,25 @@ TEST_CASE("Upsert script batches rows, hex-encodes text, keeps unmodelled column
     CHECK(script.find("VALUES\n(102, X'B0A1', X'', 255, 1, 0, 0)\n" + std::string(update)) != std::string::npos);
 }
 
+TEST_CASE("Upsert script lists rows in ascending vnum order, equal vnums in their order")
+{
+    const auto schema = eterproto::Schema::Parse(kSchema);
+    const auto& mob = schema.GetProto("mob");
+    std::vector<eterproto::Row> rows(4, mob.MakeRow());
+    const std::int64_t vnums[] = { 30000, 101, 2000, 101 };
+    for (std::size_t i = 0; i < rows.size(); ++i)
+    {
+        rows[i][0].number = vnums[i];
+        rows[i][4].number = static_cast<std::int64_t>(i + 1);   // size tells the two 101 apart
+    }
+    const auto script = eterproto::UpsertScript(mob, rows, Options("mob_proto"));
+    const auto at = [&](std::string_view row) { return script.find(row); };
+    REQUIRE(at("(101, X'', X'', 0, 2, 0, 0)") != std::string::npos);
+    CHECK(at("(101, X'', X'', 0, 2, 0, 0)") < at("(101, X'', X'', 0, 4, 0, 0)"));
+    CHECK(at("(101, X'', X'', 0, 4, 0, 0)") < at("(2000, X'', X'', 0, 3, 0, 0)"));
+    CHECK(at("(2000, X'', X'', 0, 3, 0, 0)") < at("(30000, X'', X'', 0, 1, 0, 0)"));
+}
+
 TEST_CASE("CREATE and ALTER come from the tokens and the layout")
 {
     const auto schema = eterproto::Schema::Parse(kSchema);

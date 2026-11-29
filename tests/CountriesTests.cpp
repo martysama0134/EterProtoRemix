@@ -821,7 +821,7 @@ TEST_CASE("update --country edits that country's names file only")
     INFO(result.out << result.err);
     REQUIRE(result.exitCode == 0);
     CHECK(result.out.find("'Sword' -> 'Spada'") != std::string::npos); // the root name shows where it has none
-    CHECK(eterproto::ReadFile(dir.Path() / "it" / "item_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tScudo\r\n100\tSpada\r\n");
+    CHECK(eterproto::ReadFile(dir.Path() / "it" / "item_names.txt") == "VNUM\tLOCALE_NAME\r\n100\tSpada\r\n101\tScudo\r\n");
     CHECK(eterproto::ReadFile(dir.Path() / "item_names.txt") == root);
     CHECK(eterproto::ReadFile(dir.Path() / "item_proto.txt") == txt);
     std::size_t backups = 0;

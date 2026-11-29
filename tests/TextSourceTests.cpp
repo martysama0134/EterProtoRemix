@@ -221,11 +221,12 @@ TEST_CASE("Clearing a fallback name writes an explicit empty line")
     CHECK(source.RenderNames() == "VNUM\tLOCALE_NAME\r\n102\tWolf EN\r\n101\t\r\n");
     source.Save(SaveOptions{ false });
 
+    // The save put both files in vnum order: 101 is the first row now.
     auto reopened = TextSource::Open(Mob(), dir.Path());
-    CHECK(reopened.Table().At(1)[Col(Mob(), "locale_name")].text.empty());
+    CHECK(reopened.Table().At(0)[Col(Mob(), "locale_name")].text.empty());
     // Naming it again rewrites the vnum-only line.
-    reopened.Table().Set(1, Col(Mob(), "locale_name"), Text("Dog EN"));
-    CHECK(reopened.RenderNames() == "VNUM\tLOCALE_NAME\r\n102\tWolf EN\r\n101\tDog EN\r\n");
+    reopened.Table().Set(0, Col(Mob(), "locale_name"), Text("Dog EN"));
+    CHECK(reopened.RenderNames() == "VNUM\tLOCALE_NAME\r\n101\tDog EN\r\n102\tWolf EN\r\n");
 }
 
 TEST_CASE("An added row with an empty name writes no names line")
@@ -287,17 +288,32 @@ TEST_CASE("Save writes backup and refuses a file changed on disk")
     source.Table().Set(0, Col(Mob(), "DAM_MULTIPLY"), Real(2.5f));
     source.Table().Duplicate(1);
     const auto result = source.Save({});
-    REQUIRE(result.written.size() == 1);
-    REQUIRE(result.backups.size() == 1);
+    // The names file was out of vnum order, so it is written too.
+    REQUIRE(result.written.size() == 2);
+    REQUIRE(result.backups.size() == 2);
     CHECK(eterproto::ReadFile(result.backups[0]) == std::string(kMobText));
     const auto saved = eterproto::ReadFile(dir.Path() / "mob_proto.txt");
     CHECK(saved == source.RenderProto());
+    // In vnum order, the duplicate in its place; the comment moved with the record under it, every line kept as written.
+    CHECK(saved ==
+          "VNUM\tNAME\tRANK\tSIZE\tAI_FLAG\tDAM_MULTIPLY\n"
+          "101\tDog\tPAWN\t\t\t1.0\textra\n"
+          "101\tDog\tPAWN\t\t\t1.0\n"
+          "# boss list below\n"
+          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t2.5\n");
+    CHECK(eterproto::ReadFile(dir.Path() / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tDog EN\r\n102\tWolf EN\r\n999\tOrphan\r\n");
     CHECK(source.Table().DirtyCount() == 0);
     CHECK_FALSE(std::filesystem::exists(dir.Path() / "mob_proto.txt.tmp"));
 
-    // After a save, rows map to the new file's records.
+    // After a save, rows map to the new file's records (the sorted ones).
     source.Table().Set(2, Col(Mob(), "DAM_MULTIPLY"), Real(4.0f));
-    CHECK(source.RenderProto().ends_with("101\tDog\tPAWN\t\t\t4.0\n"));
+    const std::string edited =
+        "VNUM\tNAME\tRANK\tSIZE\tAI_FLAG\tDAM_MULTIPLY\n"
+        "101\tDog\tPAWN\t\t\t1.0\textra\n"
+        "101\tDog\tPAWN\t\t\t4.0\n"
+        "# boss list below\n"
+        "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t2.5\n";
+    CHECK(source.RenderProto() == edited);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     eterproto::WriteFile(dir.Path() / "mob_proto.txt", *saved + "103\tCat\tPAWN\t\t\t1.0\n");
@@ -307,7 +323,7 @@ TEST_CASE("Save writes backup and refuses a file changed on disk")
     force.backup = false;
     const auto forced = source.Save(force);
     CHECK(forced.backups.empty());
-    CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt")->ends_with("101\tDog\tPAWN\t\t\t4.0\n"));
+    CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt") == edited);
 }
 
 TEST_CASE("Save normalized rewrites the whole file")
@@ -321,8 +337,8 @@ TEST_CASE("Save normalized rewrites the whole file")
     source.Save(options);
     CHECK(eterproto::ReadFile(dir.Path() / "mob_proto.txt") ==
           "VNUM\tNAME\tRANK\tSIZE\tAI_FLAG\tDAM_MULTIPLY\r\n"
-          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t1.4\r\n"
-          "101\tDog\tPAWN\t\t\t1.0\r\n");
+          "101\tDog\tPAWN\t\t\t1.0\r\n"
+          "102\tWolf\tS_PAWN\tMEDIUM\tAGGR,COWARD\t1.4\r\n");
     CHECK(eterproto::ReadFile(dir.Path() / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tDog EN\r\n102\tWolf EN\r\n999\tOrphan\r\n");
 }
 
@@ -502,8 +518,10 @@ TEST_CASE("Showing a fallback is not an edit")
     const TempDir dir;
     auto source = OpenCountries(dir);
     CHECK(source.Table().DirtyCount() == 0);
+    // Only the proto and root names files, which were out of vnum order; no country file.
     const auto saved = source.Save(SaveOptions{ false });
-    CHECK(saved.written.empty());
+    CHECK(saved.written == std::vector<std::filesystem::path>{ dir.Path() / "mob_proto.txt", dir.Path() / "mob_names.txt" });
+    CHECK(source.Save(SaveOptions{ false }).written.empty());
 }
 
 TEST_CASE("Undo addresses the country column it was made in")
@@ -561,9 +579,9 @@ TEST_CASE("Saving country names writes each changed file with a backup")
     source.Table().Set(1, source.CountryColumn(0), Named("Hund"));
     source.Table().Set(0, source.CountryColumn(1), Named("Lupo"));
     const auto saved = source.Save(SaveOptions{});
-    CHECK(saved.written.size() == 2);
-    CHECK(saved.backups.size() == 2);
-    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n102\tWolf DE\r\n101\tHund\r\n");
+    CHECK(saved.written.size() == 4);   // with the proto and root names files, put in vnum order
+    CHECK(saved.backups.size() == 4);
+    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tHund\r\n102\tWolf DE\r\n");
     CHECK(eterproto::ReadFile(dir.Path() / "it" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tCane\r\n102\tLupo\r\n");
     CHECK(source.Table().DirtyCount() == 0);
 
@@ -594,7 +612,9 @@ TEST_CASE("Rows from a binary save as txt and names files next to it")
     auto source = TextSource::FromBinary(Mob(), bin.Path(), rows);
     CHECK(source.Table().Size() == 2);
     CHECK(source.Table().DirtyCount() == 0);
-    CHECK(source.Table().At(0)[Col(Mob(), "locale_name")].text == "Wolf EN");
+    // In vnum order.
+    CHECK(source.Table().At(0)[Col(Mob(), "VNUM")].number == 101);
+    CHECK(source.Table().At(1)[Col(Mob(), "locale_name")].text == "Wolf EN");
 
     // Save writes both files although nothing was edited; an existing one keeps a backup.
     const auto saved = source.Save(SaveOptions{});
@@ -613,7 +633,7 @@ TEST_CASE("Rows from a binary keep a name that ends in a space")
     rows[0][Col(Mob(), "locale_name")].text = "Cave 9 ";
     const TempDir bin;
     const auto source = TextSource::FromBinary(Mob(), bin.Path(), rows);
-    CHECK(source.Table().At(0)[Col(Mob(), "locale_name")].text == "Cave 9 ");
+    CHECK(source.Table().At(1)[Col(Mob(), "locale_name")].text == "Cave 9 ");   // 102, after 101
 }
 
 TEST_CASE("A dropped names file updates the names it has, as one undo step")
@@ -641,7 +661,7 @@ TEST_CASE("A dropped country names file fills that country and saves into it")
     CHECK(source.Table().At(1)[source.CountryColumn(0)].extra == 1);
     source.Table().Set(0, source.CountryColumn(0), Named("Wolf DE 2"));
     CHECK_NOTHROW(source.Save(SaveOptions{ false }));   // the file was re-read when dropped: no "changed on disk"
-    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n102\tWolf DE 2\r\n101\tHund\r\n");
+    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tHund\r\n102\tWolf DE 2\r\n");
 }
 
 TEST_CASE("A partial names file dropped from the country's own folder keeps the country's other names")
@@ -656,11 +676,11 @@ TEST_CASE("A partial names file dropped from the country's own folder keeps the 
     CHECK(source.RenderCountry(0) == "VNUM\tLOCALE_NAME\r\n101\tHund\r\n102\tWolf DE\r\n");
     source.Table().Undo();   // nothing edited now, but the file still lacks what the table shows
     CHECK(source.PendingWrite());
-    CHECK(source.Save(SaveOptions{ false }).written.size() == 1);
+    CHECK(source.Save(SaveOptions{ false }).written.size() == 3);   // with the proto and root names, put in vnum order
     CHECK_FALSE(source.PendingWrite());
     const auto reopened = TextSource::OpenCountries(Mob(), dir.Path(), { "de", "it" });
-    CHECK(reopened.Table().At(0)[reopened.CountryColumn(0)].text == "Wolf DE");
-    CHECK(reopened.Table().At(0)[reopened.CountryColumn(0)].extra == 1);
+    CHECK(reopened.Table().At(1)[reopened.CountryColumn(0)].text == "Wolf DE");
+    CHECK(reopened.Table().At(1)[reopened.CountryColumn(0)].extra == 1);
 }
 
 TEST_CASE("A country names file from another folder fills the column and saves into the workspace's file")
@@ -673,7 +693,7 @@ TEST_CASE("A country names file from another folder fills the column and saves i
     REQUIRE(eterproto::WriteFile(dropped, "VNUM\tLOCALE_NAME\r\n101\tHund\r\n"));
     CHECK(source.ReplaceNames(dropped, 0) == 1);
     source.Save(SaveOptions{ false });
-    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n102\tWolf DE\r\n101\tHund\r\n");
+    CHECK(eterproto::ReadFile(dir.Path() / "de" / "mob_names.txt") == "VNUM\tLOCALE_NAME\r\n101\tHund\r\n102\tWolf DE\r\n");
     CHECK(eterproto::ReadFile(dropped) == "VNUM\tLOCALE_NAME\r\n101\tHund\r\n");
 }
 
@@ -700,5 +720,5 @@ TEST_CASE("A name ending in a space is quoted at the end of a names line, so it 
     source.Table().Set(0, Col(Mob(), "locale_name"), Text("Cave 9 "));
     CHECK(source.RenderNames() == "VNUM\tLOCALE_NAME\r\n102\t\"Cave 9 \"\r\n101\tDog EN\r\n");
     source.Save(SaveOptions{ false });
-    CHECK(TextSource::Open(Mob(), dir.Path()).Table().At(0)[Col(Mob(), "locale_name")].text == "Cave 9 ");
+    CHECK(TextSource::Open(Mob(), dir.Path()).Table().At(1)[Col(Mob(), "locale_name")].text == "Cave 9 ");   // 102, after 101
 }

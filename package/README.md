@@ -37,7 +37,11 @@ writes it. Duplicate vnums are a warning.
 object (issues, written files, differences, every changed cell, errors), for scripts and AI agents; the fields are
 listed in `eterproto.skill.md`.
 
-`update` edits the txt in place: only the changed cells are rewritten, and the old file is kept as
+txt, names files and SQL scripts are always written in ascending vnum order (some servers stop reading at a vnum
+lower than the one before it): unpack, convert, Export SQL and every save, which also puts a file that was out of
+order in order (each line keeps its bytes; a comment line moves with the row under it).
+
+`update` edits the txt in place: only the changed cells are rewritten (rows kept in vnum order), and the old file is kept as
 `<file>.bak-YYYYMMDD-HHMMSS` (`--no-backup` skips it). Conditions use columns of the same proto
 (`=`, `!=`, `<`, `>`, `IN (...)`, `BETWEEN a AND b`, `AI_FLAG HAS AGGR`, `LIKE '%wolf%'`, `AND`, `OR`, `NOT`; on items
 `LEVEL` is the LIMIT_VALUE whose LIMIT_TYPE is LEVEL);

@@ -175,8 +175,10 @@ inline std::string UpsertScript(const Proto& proto, std::span<const Row> rows, c
     update += ";\n";
 
     std::string sql = "START TRANSACTION;\n";
+    const auto order = KeyOrder(proto, rows);
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
+        const auto& row = rows[order[i]];
         if (i % options.batchRows == 0)
             sql += head;
         sql += '(';
@@ -185,9 +187,9 @@ inline std::string UpsertScript(const Proto& proto, std::span<const Row> rows, c
             if (!firstValue)
                 sql += ", ";
             if (isRange)
-                AppendInteger(sql, rows[i][column].extra);
+                AppendInteger(sql, row[column].extra);
             else
-                WriteSqlValue(proto.columns[column], rows[i][column], sql);
+                WriteSqlValue(proto.columns[column], row[column], sql);
             firstValue = false;
         });
         sql += ')';

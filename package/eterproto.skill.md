@@ -46,7 +46,7 @@ Add `--json` to `check`, `pack`, `unpack`, `convert`, `diff`, `update`, `migrate
 - Text that is not valid UTF-8 (raw CP949 bytes in a token) is written byte by byte as `\u00XX` escapes (U+0080 to U+00FF).
 
 ## update
-`update` edits the txt in place. Only the changed cells are rewritten; the old file is kept as `<file>.bak-YYYYMMDD-HHMMSS` (`--no-backup` skips it).
+`update` edits the txt in place. Only the changed cells are rewritten and rows are kept in ascending vnum order (txt, names files and SQL are always written that way); the old file is kept as `<file>.bak-YYYYMMDD-HHMMSS` (`--no-backup` skips it).
 - `UPDATE <proto> SET <column> = <expr> [, ...] [WHERE <condition>]`. Columns are the txt header names (`EXP`, `LEVEL`, `AI_FLAG`, `ITEM_TYPE` ...). The key column (`VNUM`, `ITEM_VNUM~RANGE`) can't be changed.
 - Expressions: numbers, columns, `+ - * /` and parentheses; text columns (`NAME`, `LOCALE_NAME`) take `'text'`.
 - On item_proto, `LEVEL` in a condition is the value of the first LIMIT_TYPE/LIMIT_VALUE pair whose type is LEVEL (0 when none is); it can't be assigned.
