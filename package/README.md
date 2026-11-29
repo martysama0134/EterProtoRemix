@@ -109,9 +109,13 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   filter, Enter takes the first match; flags are ticked one by one; hover a flag to see what it does in game). A token the schema doesn't define (`FOO`, a flag
   from another server) is written as typed and shown red. A value the column can't hold at all (letters in a number
   column) turns the cell red, says why and is not written.
-- Edit > New row (Insert) adds a row with the next free vnum, Duplicate row (Ctrl+D) copies the selected one and
-  Delete rows (Ctrl+Delete) deletes the selected rows; they are on a row's right-click menu too. Every change can be
-  undone (Ctrl+Z / Ctrl+Y).
+- Edit > New row (Insert) adds a row with the next free vnum and Delete rows (Ctrl+Delete) deletes the selected rows;
+  they are on a row's right-click menu too. Every change can be undone (Ctrl+Z / Ctrl+Y).
+- Edit > Duplicate rows... (Ctrl+D) copies the selected rows (Ctrl or Shift click for more) under new vnums. It
+  proposes the free vnums nearest to them, keeping the gaps between the rows; on items it moves by tens when the
+  group starts on a ten (untick "In steps of 10" for any free vnum), so Sword+0..+9 lands on another +0..+9. Type
+  another first vnum to choose; a vnum already taken is named and blocks it. A refined vnum that points at one of the
+  copied rows moves with the copy (the copied +0..+9 chain refines into itself). One undo step; the copies stay selected.
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
   lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
   choice.

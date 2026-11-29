@@ -41,7 +41,8 @@ Redirect the build output to a file and read only its errors: it is long.
 
 Never drive the GUI with real mouse or keyboard. Use the hidden automation mode:
 `tools\gui-test.ps1 -Script steps.txt [-Folder dir]`. Step syntax is at the top of `gui/Automation.cpp` (`click`,
-`dclick`, `key`, `type`, `shot`, `pick` for the next folder/file dialog, `drop`, `close`...). Coordinates are for the
+`dclick`, `click shift X Y` / `click ctrl X Y`, `key`, `type`, `shot`, `pick` for the next folder/file dialog, `drop`,
+`close`...). A grid row needs a `move` (and a few frames) onto it before the `click`. Coordinates are for the
 default 1400x860 window; `tools/gui-tests/*.ps1` are the regression scenarios and the reference for menu coordinates.
 Adding a menu item shifts the items below it: update the coordinates in those scenarios.
 Run them after GUI changes: `start.ps1`, `files.ps1`, `profiles.ps1`, `countries.ps1`, `grid.ps1`.

@@ -150,8 +150,10 @@ public:
     void CopyRows(ProtoTab& tab, app::SnippetFormat format);
     // Edit > New row: a default row with the next free key, made current.
     void NewRow(ProtoTab& tab);
-    // Edit > Duplicate row: a copy of the current row, made current.
+    // Edit > Duplicate rows: opens the dialog for the selected rows (else the current one).
     void DuplicateRow(ProtoTab& tab);
+    void DrawDuplicateRows();
+    void FindDuplicateTarget(ProtoTab& tab);
     // Edit > Delete rows: the selected rows (else the current one) in one undo step; the next row shown becomes current.
     void DeleteRows(ProtoTab& tab);
     Settings& Prefs() { return settings_; }
@@ -288,6 +290,9 @@ private:
     char addSearch_[64] = {};            // Add language: the search field
     char addOther_[48] = {};             //               a folder name of your own
     std::string addPick_;                //               the folder to create
+    std::vector<std::size_t> dupRows_;   // Duplicate rows: the rows, by vnum
+    std::int64_t dupFirst_ = 0;          //                 the first new vnum
+    bool dupByTens_ = false;             //                 move by tens (+0..+9 stay in place)
     int picked_ = -1;
     bool allCountries_ = false;
     HWND window_;

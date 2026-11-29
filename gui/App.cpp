@@ -8,6 +8,7 @@
 #include "Theme.h"
 
 #include "Config.h"
+#include "DuplicateRows.h"
 #include "Locales.h"
 #include "Subprocess.h"
 #include "Commands.h"
@@ -1216,7 +1217,7 @@ void App::DrawMenu()
         ImGui::Separator();
         if (ImGui::MenuItem("New row", "Insert", false, tab != nullptr && tab->proto->key != kNoColumn))
             Guard([&] { NewRow(*tab); });
-        if (ImGui::MenuItem("Duplicate row", "Ctrl+D", false, tab != nullptr && tab->current != kNoColumn))
+        if (ImGui::MenuItem("Duplicate rows...", "Ctrl+D", false, tab != nullptr && tab->current != kNoColumn))
             Guard([&] { DuplicateRow(*tab); });
         if (ImGui::MenuItem("Delete rows", "Ctrl+Delete", false, tab != nullptr && tab->current != kNoColumn))
             Guard([&] { DeleteRows(*tab); });
@@ -1536,9 +1537,126 @@ void App::NewRow(ProtoTab& tab)
 
 void App::DuplicateRow(ProtoTab& tab)
 {
-    auto& table = tab.Table();
-    if (tab.current < table.Size() && !table.Deleted(tab.current))
-        JumpTo(tab, table.Duplicate(tab.current));
+    const auto& table = tab.Table();
+    const auto key = tab.proto->key;
+    dupRows_.clear();
+    for (const auto row : tab.view)
+        if (row < tab.selected.size() && tab.selected[row] && !table.Deleted(row))
+            dupRows_.push_back(row);
+    if (dupRows_.empty() && tab.current < table.Size() && !table.Deleted(tab.current))
+        dupRows_.push_back(tab.current);
+    if (dupRows_.empty() || key == kNoColumn)
+        return;
+    std::stable_sort(dupRows_.begin(), dupRows_.end(), [&](std::size_t a, std::size_t b) { return table.At(a)[key].number < table.At(b)[key].number; });
+    // Items move by tens when the group starts on a ten: Sword+0..+9 lands on another +0..+9.
+    dupByTens_ = tab.proto->Find("refined_vnum") != kNoColumn && table.At(dupRows_.front())[key].number % 10 == 0;
+    FindDuplicateTarget(tab);
+    modal_ = "Duplicate rows";
+}
+
+void App::FindDuplicateTarget(ProtoTab& tab)
+{
+    const auto group = app::GroupKeys(tab.Table(), dupRows_);
+    const auto shift = app::NearestFreeShift(app::TakenKeys(tab.Table()), group, dupByTens_ ? 10 : 1);
+    dupFirst_ = group.front().first + shift.value_or(0);
+}
+
+void App::DrawDuplicateRows()
+{
+    if (!ImGui::BeginPopupModal("Duplicate rows", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    auto* const tab = ActiveTab();
+    const auto valid = tab && !dupRows_.empty() && tab->proto->key != kNoColumn
+        && std::all_of(dupRows_.begin(), dupRows_.end(), [&](std::size_t row) { return row < tab->Table().Size() && !tab->Table().Deleted(row); });
+    if (!valid)
+    {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    auto& table = tab->Table();
+    const auto& proto = *tab->proto;
+    const auto font = ImGui::GetFontSize();
+    const auto group = app::GroupKeys(table, dupRows_);
+    const auto taken = app::TakenKeys(table);
+    const auto low = group.front().first;
+    std::int64_t high = low;
+    for (const auto& span : group)
+        high = std::max(high, span.last);
+    const auto refined = proto.Find("refined_vnum") != kNoColumn;
+
+    ImGui::Text("%zu %s, vnum %lld-%lld: copied with every value and name, under new vnums.", dupRows_.size(),
+        dupRows_.size() == 1 ? "row" : "rows", static_cast<long long>(low), static_cast<long long>(high));
+    ImGui::SetNextItemWidth(font * 8);
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    ImGui::InputScalar("First new vnum", ImGuiDataType_S64, &dupFirst_);
+    ImGui::SameLine();
+    if (ImGui::Button("Nearest free"))
+        FindDuplicateTarget(*tab);
+    ImGui::SetItemTooltip("The free vnums nearest to these rows, keeping the gaps between them.");
+    if (refined && ImGui::Checkbox("In steps of 10 (+0..+9 stay +0..+9)", &dupByTens_))
+        FindDuplicateTarget(*tab);
+
+    const auto shift = dupFirst_ - low;
+    std::string problem;
+    if (shift == 0)
+        problem = "These are the rows' own vnums: pick another one.";
+    else if (low + shift < 1 || high + shift > 0xFFFFFFFFll)
+        problem = "The new vnums must be between 1 and 4294967295.";
+    else if (const auto busy = app::FirstTaken(taken, group, shift))
+        problem = "vnum " + std::to_string(*busy) + " is already taken.";
+    if (!problem.empty())
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", problem.c_str());
+    else
+        ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "New vnums %lld-%lld: all free.", static_cast<long long>(low + shift),
+            static_cast<long long>(high + shift));
+    if (refined)
+        ImGui::TextDisabled("A refined vnum that points at one of these rows moves with it: the copied chain refines into itself.");
+
+    // The first rows, old -> new.
+    const auto nameColumn = proto.locale != kNoColumn ? proto.locale : proto.localeFallback;
+    if (ImGui::BeginTable("##dup", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg))
+    {
+        const auto shown = std::min<std::size_t>(dupRows_.size(), 8);
+        for (std::size_t i = 0; i < shown; ++i)
+        {
+            const auto& row = table.At(dupRows_[i]);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("%lld", static_cast<long long>(row[proto.key].number));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(problem.empty() ? "->" : "  ");
+            ImGui::TableNextColumn();
+            ImGui::Text("%lld  %s", static_cast<long long>(row[proto.key].number + shift),
+                nameColumn != kNoColumn ? app::DecodeToUtf8(row[nameColumn].text, codepages_.locale).c_str() : "");
+        }
+        ImGui::EndTable();
+        if (dupRows_.size() > shown)
+            ImGui::TextDisabled("... and %zu more", dupRows_.size() - shown);
+    }
+
+    ImGui::Separator();
+    const ImVec2 button(font * 8, 0);
+    ImGui::BeginDisabled(!problem.empty());
+    if (ImGui::Button("Duplicate", button) || (problem.empty() && ImGui::IsKeyPressed(ImGuiKey_Enter)))
+    {
+        ImGui::CloseCurrentPopup();
+        Guard([&] {
+            const auto added = app::DuplicateRows(table, dupRows_, shift);
+            JumpTo(*tab, added.front());
+            for (const auto row : added)
+                if (row < tab->selected.size())
+                    tab->selected[row] = 1;
+            saveMessage_ = "duplicated " + std::to_string(added.size()) + (added.size() == 1 ? " row" : " rows") + " to vnum "
+                + std::to_string(low + shift) + "-" + std::to_string(high + shift);
+        });
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void App::DeleteRows(ProtoTab& tab)
@@ -2333,6 +2451,7 @@ void App::DrawModals()
     };
     const ImVec2 button(ImGui::GetFontSize() * 8, 0);
     DrawAddLanguage();
+    DrawDuplicateRows();
     if (ImGui::BeginPopupModal("About EterProto ReMIX", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         const std::string version = std::string("EterProto ReMIX GUI ") + ETERPROTO_VERSION + (sizeof(void*) == 8 ? " (x64)" : " (x86)");

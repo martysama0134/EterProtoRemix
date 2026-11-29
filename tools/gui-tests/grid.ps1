@@ -3,7 +3,8 @@
 # Checks: an enum cell's arrow lists its tokens and the filter's Enter picks one; a double-click edits a text cell; a
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
 # token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it; the Where builder and a cell's right-click
-# Filter narrow the rows; the Sort panel sorts by two columns; LEVEL (items) filters and sorts.
+# Filter narrow the rows; the Sort panel sorts by two columns; LEVEL (items) filters and sorts; Duplicate rows copies
+# a Shift-selected +0..+9 chain to the nearest free ten-block with its refine chain, saved in vnum order.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -304,6 +305,40 @@ $kept = [IO.File]::ReadAllLines((Join-Path $ws4 'item_proto.txt'), [Text.Encodin
 if ($kept -contains '180') { throw 'item 180 should be deleted (the first row of LEVEL = 75)' }
 if ($kept -contains '360') { throw 'item 360 should be deleted (the first row of LEVEL DESC)' }
 if ($kept -notcontains '181' -or $kept -notcontains '361') { throw 'items 181 and 361 should stay' }
+
+# Duplicate rows: click vnum 10, Shift+click vnum 19 (Sword+0..+9), Ctrl+D proposes 400 (the nearest free ten-block),
+# Enter duplicates; the copied refine chain points inside the copy and the saved txt stays in vnum order.
+$ws5 = Join-Path $work 'ws5'
+New-Item -ItemType Directory -Force $ws5 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws5
+Run-Steps 'duplicate' $ws5 @'
+frames 20
+move 40 178
+frames 3
+click 40 178
+frames 5
+move 40 358
+frames 3
+click shift 40 358
+frames 5
+key ctrl+d
+frames 10
+shot {WORK}\9-duplicate.png
+key enter
+frames 20
+shot {WORK}\9-duplicated.png
+key ctrl+s
+frames 30
+close
+'@
+$lines = [IO.File]::ReadAllLines((Join-Path $ws5 'item_proto.txt'), [Text.Encoding]::GetEncoding(949)) | Select-Object -Skip 1
+$vnums = $lines | ForEach-Object { [long](($_ -split "`t")[0] -split '~')[0] }
+for ($i = 1; $i -lt $vnums.Count; $i++) { if ($vnums[$i] -lt $vnums[$i - 1]) { throw "item_proto.txt out of vnum order at $($vnums[$i])" } }
+$refine = @{}
+foreach ($line in $lines) { $cells = $line -split "`t"; $refine[$cells[0]] = $cells[11] }
+for ($v = 400; $v -le 408; $v++) { if ($refine["$v"] -ne "$($v + 1)") { throw "item $v should refine into $($v + 1), not $($refine["$v"])" } }
+if ($refine['409'] -ne '0') { throw 'item 409 (+9) should not refine' }
+if ($refine['10'] -ne '11') { throw 'the original item 10 should still refine into 11' }
 
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

@@ -5,6 +5,7 @@
 //                        backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown
 //   type some text       UTF-8 text typed into the focused field
 //   click X Y            left click; also dclick (double), rclick (right) and move
+//   click shift X Y      a click with ctrl / shift / alt held (ctrl+shift too)
 //   scroll N             mouse wheel steps, positive is up
 //   frames N             render N frames
 //   wait MS              let real time pass (frames keep running)
@@ -239,10 +240,27 @@ void Automation::Parse(const std::filesystem::path& script)
         }
         else if (step.command == "click" || step.command == "dclick" || step.command == "rclick" || step.command == "move")
         {
+            if (args.size() == 3)
+            {
+                std::string part;
+                std::istringstream chord(Lower(args[0]));
+                while (std::getline(chord, part, '+'))
+                {
+                    if (part == "ctrl")
+                        step.mods |= ImGuiMod_Ctrl;
+                    else if (part == "shift")
+                        step.mods |= ImGuiMod_Shift;
+                    else if (part == "alt")
+                        step.mods |= ImGuiMod_Alt;
+                    else
+                        throw bad("unknown modifier \"" + part + "\"");
+                }
+                args.erase(args.begin());
+            }
             const auto x = args.size() == 2 ? Number(args[0]) : std::nullopt;
             const auto y = args.size() == 2 ? Number(args[1]) : std::nullopt;
             if (!x || !y)
-                throw bad("expected X Y");
+                throw bad("expected [ctrl|shift|alt] X Y");
             step.x = static_cast<float>(*x);
             step.y = static_cast<float>(*y);
         }
@@ -345,11 +363,17 @@ void Automation::Run(const Step& step, HWND window)
         io.AddMousePosEvent(step.x, step.y);
         const auto button = c == "rclick" ? ImGuiMouseButton_Right : ImGuiMouseButton_Left;
         const auto clicks = c == "move" ? 0 : c == "dclick" ? 2 : 1;
+        for (const auto mod : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt })
+            if (step.mods & mod)
+                io.AddKeyEvent(mod, true);
         for (int i = 0; i < clicks; ++i)
         {
             io.AddMouseButtonEvent(button, true);
             io.AddMouseButtonEvent(button, false);
         }
+        for (const auto mod : { ImGuiMod_Ctrl, ImGuiMod_Shift, ImGuiMod_Alt })
+            if (step.mods & mod)
+                io.AddKeyEvent(mod, false);
         waitFrames_ = kSettleFrames;
     }
     else if (c == "scroll")

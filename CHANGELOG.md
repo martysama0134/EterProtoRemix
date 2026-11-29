@@ -33,6 +33,10 @@
   and `update`). A save puts added and renumbered rows in their place and a file that was out of order in order;
   each line keeps its bytes and a comment line moves with the row under it. A file with a key that is not a number
   is left in its order. Binaries are unchanged (a profile's `"sort"` still decides them).
+- **GUI: Duplicate rows...** (Ctrl+D) copies every selected row, not only the current one, and no longer copies the
+  vnum: a dialog proposes the nearest free vnums for the whole group (gaps kept; items by tens when the group starts
+  on a ten, so a +0..+9 chain lands on another), shows old -> new and refuses a vnum already taken. Refined vnums
+  that point inside the group follow the copy. One undo step.
 
 ## 2.4.0
 

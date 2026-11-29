@@ -915,7 +915,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                         ImGui::Separator();
                         if (tab.proto->key != kNoColumn && ImGui::MenuItem("New row", "Insert"))
                             app.Guard([&] { app.NewRow(tab); });
-                        if (ImGui::MenuItem("Duplicate row", "Ctrl+D"))
+                        if (ImGui::MenuItem("Duplicate rows...", "Ctrl+D"))
                             app.Guard([&] { app.DuplicateRow(tab); });
                         if (ImGui::MenuItem("Delete rows", "Ctrl+Delete"))
                             app.Guard([&] { app.DeleteRows(tab); });
