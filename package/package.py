@@ -54,6 +54,7 @@ def package(arch='x64', mariadb_zip=None):
         shutil.copy2(file, stage)
     for schema in (REPO / 'schemas').glob('*.json'):
         shutil.copy2(schema, stage / 'schemas')
+    shutil.copytree(HERE / 'samples', stage / 'samples')
 
     # The licences come from the vcpkg tree the build used, so they match what was linked.
     share = REPO / 'build' / arch / 'vcpkg_installed' / f'{arch}-windows-static' / 'share'

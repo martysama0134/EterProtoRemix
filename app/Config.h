@@ -59,6 +59,9 @@ struct AppConfig
     std::map<std::string, std::map<std::string, WriteOverride>> write; // profile -> proto -> override
     std::optional<CountriesSetting> countries;                          // nullopt: absent or null
     std::filesystem::path countriesSource;                              // the file that set "countries"
+    // "countries_out": where pack --countries puts <country>/item_proto when --out is not given (a client's
+    // <pack>/locale, say); relative to the file that set it.
+    std::optional<std::filesystem::path> countriesOut;
     std::vector<std::filesystem::path> sources;                         // files read, highest priority first
 };
 

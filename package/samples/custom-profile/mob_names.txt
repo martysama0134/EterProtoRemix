@@ -1,0 +1,3 @@
+VNUM	LOCALE_NAME
+101	Wild Dog
+8001	Stone of Sorrow

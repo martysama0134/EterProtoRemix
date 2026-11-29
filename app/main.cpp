@@ -777,7 +777,8 @@ int wmain(int argc, wchar_t** argv)
         if (options.json)
         {
             JsonWriter json;
-            json.Object().Key("command").Value("version").Key("version").Value(ETERPROTO_VERSION).End();
+            json.Object().Key("command").Value("version").Key("version").Value(ETERPROTO_VERSION)
+                .Key("author").Value(ETERPROTO_AUTHOR).Key("url").Value(ETERPROTO_URL).End();
             std::cout << json.Text() << '\n';
         }
         else
@@ -914,7 +915,9 @@ int wmain(int argc, wchar_t** argv)
 
         // Country mode: the folders come from the flags or "countries" in eterproto.json.
         const auto readsBinaries = options.from == Format::Bin;
-        const auto mode = eterproto::app::ResolveCountryMode(options, config, options.in, targets,
+        // A client often keeps its countries in <pack>/locale/<country>: --in may name the pack folder.
+        const auto countryIn = readsBinaries ? eterproto::app::ClientLocaleRoot(options.in, targets) : options.in;
+        const auto mode = eterproto::app::ResolveCountryMode(options, config, countryIn, targets,
             readsBinaries ? eterproto::app::CountryFiles::Binary : eterproto::app::CountryFiles::Names);
         if (!mode.note.empty() && !options.json)
             std::cerr << "note: " << mode.note << '\n';
@@ -931,7 +934,12 @@ int wmain(int argc, wchar_t** argv)
         if (!mode.countries.empty() || !mode.single.empty())
         {
             const auto countries = mode.countries.empty() ? std::vector<std::string>{ mode.single } : mode.countries;
-            const eterproto::app::CountryRunOptions run{ options.in, options.outGiven ? options.out : options.in, options.lenient, writes, options.allowEmpty };
+            if (countryIn != options.in && !options.json)
+                std::cerr << "note: reading the countries in " << eterproto::PathToUtf8(countryIn) << '\n';
+            // Binaries go to --out, else "countries_out" (a client's <pack>/locale), else next to the names.
+            const auto out = options.outGiven ? options.out
+                : options.to == Format::Bin && config.countriesOut ? *config.countriesOut : options.in;
+            const eterproto::app::CountryRunOptions run{ countryIn, out, options.lenient, writes, options.allowEmpty };
             if (options.to == Format::Bin)
                 keepRuns(eterproto::app::MultiPack(targets, countries, run));
             else if (readsBinaries && !mode.countries.empty())

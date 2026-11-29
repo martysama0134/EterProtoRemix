@@ -126,7 +126,7 @@ std::string_view Usage()
 
 std::string VersionLine()
 {
-    return std::string("eterproto-cli ") + ETERPROTO_VERSION + "\n";
+    return std::string("eterproto-cli ") + ETERPROTO_VERSION + "\nby " + ETERPROTO_AUTHOR + " - " + ETERPROTO_URL + "\n";
 }
 
 ParseResult ParseArgs(std::span<const std::string_view> args)

@@ -39,6 +39,10 @@ enum class CountryFiles
 // Lower-cased and sorted.
 std::vector<std::string> DetectCountries(const std::filesystem::path& dir, std::span<const Proto* const> protos, CountryFiles files);
 
+// Where a client keeps its country folders: dir itself when it has any (with a binary), else dir/locale when that
+// has them (clients often put them in <pack>/locale/<country>), else dir.
+std::filesystem::path ClientLocaleRoot(const std::filesystem::path& dir, std::span<const Proto* const> protos);
+
 struct CountryMode
 {
     std::vector<std::string> countries;   // empty: a plain single-folder run (or single)

@@ -82,6 +82,14 @@ std::vector<std::string> DetectCountries(const std::filesystem::path& dir, std::
     return countries;
 }
 
+std::filesystem::path ClientLocaleRoot(const std::filesystem::path& dir, std::span<const Proto* const> protos)
+{
+    if (!DetectCountries(dir, protos, CountryFiles::Binary).empty())
+        return dir;
+    const auto locale = dir / "locale";
+    return DetectCountries(locale, protos, CountryFiles::Binary).empty() ? dir : locale;
+}
+
 CountryMode ResolveCountryMode(const Options& options, const AppConfig& config, const std::filesystem::path& dir,
     std::span<const Proto* const> protos, CountryFiles files)
 {

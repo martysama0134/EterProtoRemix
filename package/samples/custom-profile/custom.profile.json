@@ -1,0 +1,696 @@
+{
+ "_comment": "Sample custom profile: r156 plus one mob column (SCALE, an i16 in the client record after LEVEL: 257 bytes) and one item type with its own subtypes. Arrays replace the parent's (item_type, columns are restated in full); objects merge key by key and null deletes a key.",
+ "extends": "r156",
+ "label": "custom sample",
+ "description": "r156 + mob SCALE (client mob 257) + item type ITEM_SAMPLE_PET",
+ "tokens": {
+  "item_type": [
+   "ITEM_NONE",
+   "ITEM_WEAPON",
+   "ITEM_ARMOR",
+   "ITEM_USE",
+   "ITEM_AUTOUSE",
+   "ITEM_MATERIAL",
+   "ITEM_SPECIAL",
+   "ITEM_TOOL",
+   "ITEM_LOTTERY",
+   "ITEM_ELK",
+   "ITEM_METIN",
+   "ITEM_CONTAINER",
+   "ITEM_FISH",
+   "ITEM_ROD",
+   "ITEM_RESOURCE",
+   "ITEM_CAMPFIRE",
+   "ITEM_UNIQUE",
+   "ITEM_SKILLBOOK",
+   "ITEM_QUEST",
+   "ITEM_POLYMORPH",
+   "ITEM_TREASURE_BOX",
+   "ITEM_TREASURE_KEY",
+   "ITEM_SKILLFORGET",
+   "ITEM_GIFTBOX",
+   "ITEM_PICK",
+   "ITEM_HAIR",
+   "ITEM_TOTEM",
+   "ITEM_BLEND",
+   "ITEM_COSTUME",
+   "ITEM_DS",
+   "ITEM_SPECIAL_DS",
+   "ITEM_EXTRACT",
+   "ITEM_SECONDARY_COIN",
+   "ITEM_RING",
+   "ITEM_BELT",
+   "ITEM_PET",
+   "ITEM_MEDIUM",
+   "ITEM_GACHA",
+   "ITEM_SOUL",
+   "ITEM_PASSIVE",
+   "ITEM_ALCHEMY",
+   "ITEM_SAMPLE_PET"
+  ],
+  "item_subtype": {
+   "ITEM_SAMPLE_PET": [
+    "PET_EGG",
+    "PET_SEAL"
+   ]
+  }
+ },
+ "structs": {
+  "mob257": {
+   "size": 257,
+   "fields": [
+    [
+     "vnum",
+     "u32"
+    ],
+    [
+     "name",
+     "char[25]"
+    ],
+    [
+     "locale_name",
+     "char[25]"
+    ],
+    [
+     "type",
+     "u8"
+    ],
+    [
+     "rank",
+     "u8"
+    ],
+    [
+     "battle_type",
+     "u8"
+    ],
+    [
+     "level",
+     "u8"
+    ],
+    [
+     "scale",
+     "i16",
+     "sScale"
+    ],
+    [
+     "size",
+     "u8"
+    ],
+    [
+     "gold_min",
+     "u32"
+    ],
+    [
+     "gold_max",
+     "u32"
+    ],
+    [
+     "exp",
+     "u32"
+    ],
+    [
+     "max_hp",
+     "u32"
+    ],
+    [
+     "regen_cycle",
+     "u8"
+    ],
+    [
+     "regen_percent",
+     "u8"
+    ],
+    [
+     "def",
+     "u16"
+    ],
+    [
+     "ai_flags",
+     "u32"
+    ],
+    [
+     "race_flags",
+     "u32"
+    ],
+    [
+     "immune_flags",
+     "u32"
+    ],
+    [
+     "str",
+     "u8"
+    ],
+    [
+     "dex",
+     "u8"
+    ],
+    [
+     "con",
+     "u8"
+    ],
+    [
+     "int",
+     "u8"
+    ],
+    [
+     "damage",
+     "u32[2]"
+    ],
+    [
+     "attack_speed",
+     "i16"
+    ],
+    [
+     "move_speed",
+     "i16"
+    ],
+    [
+     "aggressive_hp_pct",
+     "u8"
+    ],
+    [
+     "aggressive_sight",
+     "u16"
+    ],
+    [
+     "attack_range",
+     "u16"
+    ],
+    [
+     "enchants",
+     "i8[6]"
+    ],
+    [
+     "resist_sword",
+     "i8"
+    ],
+    [
+     "resist_twohand",
+     "i8"
+    ],
+    [
+     "resist_dagger",
+     "i8"
+    ],
+    [
+     "resist_bell",
+     "i8"
+    ],
+    [
+     "resist_fan",
+     "i8"
+    ],
+    [
+     "resist_bow",
+     "i8"
+    ],
+    [
+     "resist_fire",
+     "i8"
+    ],
+    [
+     "resist_elect",
+     "i8"
+    ],
+    [
+     "resist_magic",
+     "i8"
+    ],
+    [
+     "resist_wind",
+     "i8"
+    ],
+    [
+     "resist_poison",
+     "i8"
+    ],
+    [
+     "resurrection_vnum",
+     "u32"
+    ],
+    [
+     "drop_item",
+     "u32"
+    ],
+    [
+     "mount_capacity",
+     "u8"
+    ],
+    [
+     "on_click",
+     "u8"
+    ],
+    [
+     "empire",
+     "u8"
+    ],
+    [
+     "folder",
+     "char[65]"
+    ],
+    [
+     "dam_multiply",
+     "f32"
+    ],
+    [
+     "summon",
+     "u32"
+    ],
+    [
+     "drain_sp",
+     "u32"
+    ],
+    [
+     "mob_color",
+     "u32"
+    ],
+    [
+     "polymorph_item",
+     "u32"
+    ],
+    [
+     "skills",
+     "MobSkill[5]"
+    ],
+    [
+     "sp_berserk",
+     "u8"
+    ],
+    [
+     "sp_stoneskin",
+     "u8"
+    ],
+    [
+     "sp_godspeed",
+     "u8"
+    ],
+    [
+     "sp_deathblow",
+     "u8"
+    ],
+    [
+     "sp_revive",
+     "u8"
+    ]
+   ]
+  }
+ },
+ "protos": {
+  "mob": {
+   "binary": {
+    "struct": "mob257",
+    "read_also": []
+   },
+   "columns": [
+    {
+     "txt": "VNUM",
+     "group": "Identity"
+    },
+    {
+     "txt": "NAME",
+     "kind": "text",
+     "group": "Identity"
+    },
+    {
+     "txt": null,
+     "kind": "locale_name",
+     "group": "Identity"
+    },
+    {
+     "txt": "RANK",
+     "kind": "enum",
+     "tokens": "mob_rank",
+     "group": "Identity"
+    },
+    {
+     "txt": "TYPE",
+     "kind": "enum",
+     "tokens": "mob_type",
+     "group": "Identity"
+    },
+    {
+     "txt": "BATTLE_TYPE",
+     "kind": "enum",
+     "tokens": "battle_type",
+     "group": "Identity"
+    },
+    {
+     "txt": "LEVEL",
+     "group": "Identity"
+    },
+    {
+     "txt": "SCALE",
+     "field": "scale",
+     "group": "Identity"
+    },
+    {
+     "txt": "SIZE",
+     "kind": "enum",
+     "tokens": "mob_size",
+     "base": 1,
+     "sql_set": true,
+     "group": "Identity"
+    },
+    {
+     "txt": "AI_FLAG",
+     "kind": "flags",
+     "tokens": "ai_flag",
+     "field": "ai_flags",
+     "sql": "ai_flag",
+     "sql_set": true,
+     "group": "Behavior"
+    },
+    {
+     "txt": "MOUNT_CAPACITY",
+     "group": "Identity"
+    },
+    {
+     "txt": "RACE_FLAG",
+     "kind": "flags",
+     "tokens": "race_flag",
+     "field": "race_flags",
+     "sql": "setRaceFlag",
+     "sql_set": true,
+     "group": "Race & Immunity"
+    },
+    {
+     "txt": "IMMUNE_FLAG",
+     "kind": "flags",
+     "tokens": "immune_flag",
+     "field": "immune_flags",
+     "sql": "setImmuneFlag",
+     "sql_set": true,
+     "group": "Race & Immunity"
+    },
+    {
+     "txt": "EMPIRE",
+     "group": "Identity"
+    },
+    {
+     "txt": "FOLDER",
+     "kind": "text",
+     "group": "Identity"
+    },
+    {
+     "txt": "ON_CLICK",
+     "group": "Identity"
+    },
+    {
+     "txt": "ST",
+     "field": "str",
+     "sql": "st",
+     "group": "Stats"
+    },
+    {
+     "txt": "DX",
+     "field": "dex",
+     "sql": "dx",
+     "group": "Stats"
+    },
+    {
+     "txt": "HT",
+     "field": "con",
+     "sql": "ht",
+     "group": "Stats"
+    },
+    {
+     "txt": "IQ",
+     "field": "int",
+     "sql": "iq",
+     "group": "Stats"
+    },
+    {
+     "txt": "DAMAGE_MIN",
+     "field": "damage[0]",
+     "sql": "damage_min",
+     "group": "Combat"
+    },
+    {
+     "txt": "DAMAGE_MAX",
+     "field": "damage[1]",
+     "sql": "damage_max",
+     "group": "Combat"
+    },
+    {
+     "txt": "MAX_HP",
+     "group": "Stats"
+    },
+    {
+     "txt": "REGEN_CYCLE",
+     "group": "Stats"
+    },
+    {
+     "txt": "REGEN_PERCENT",
+     "group": "Stats"
+    },
+    {
+     "txt": "GOLD_MIN",
+     "group": "Rewards"
+    },
+    {
+     "txt": "GOLD_MAX",
+     "group": "Rewards"
+    },
+    {
+     "txt": "EXP",
+     "group": "Rewards"
+    },
+    {
+     "txt": "DEF",
+     "group": "Stats"
+    },
+    {
+     "txt": "ATTACK_SPEED",
+     "group": "Combat"
+    },
+    {
+     "txt": "MOVE_SPEED",
+     "group": "Combat"
+    },
+    {
+     "txt": "AGGRESSIVE_HP_PCT",
+     "group": "Combat"
+    },
+    {
+     "txt": "AGGRESSIVE_SIGHT",
+     "group": "Combat"
+    },
+    {
+     "txt": "ATTACK_RANGE",
+     "group": "Combat"
+    },
+    {
+     "txt": "DROP_ITEM",
+     "group": "Rewards"
+    },
+    {
+     "txt": "RESURRECTION_VNUM",
+     "group": "Misc"
+    },
+    {
+     "txt": "ENCHANT_CURSE",
+     "field": "enchants[0]",
+     "sql": "enchant_curse",
+     "group": "Enchants"
+    },
+    {
+     "txt": "ENCHANT_SLOW",
+     "field": "enchants[1]",
+     "sql": "enchant_slow",
+     "group": "Enchants"
+    },
+    {
+     "txt": "ENCHANT_POISON",
+     "field": "enchants[2]",
+     "sql": "enchant_poison",
+     "group": "Enchants"
+    },
+    {
+     "txt": "ENCHANT_STUN",
+     "field": "enchants[3]",
+     "sql": "enchant_stun",
+     "group": "Enchants"
+    },
+    {
+     "txt": "ENCHANT_CRITICAL",
+     "field": "enchants[4]",
+     "sql": "enchant_critical",
+     "group": "Enchants"
+    },
+    {
+     "txt": "ENCHANT_PENETRATE",
+     "field": "enchants[5]",
+     "sql": "enchant_penetrate",
+     "group": "Enchants"
+    },
+    {
+     "txt": "RESIST_SWORD",
+     "field": "resist_sword",
+     "sql": "resist_sword",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_TWOHAND",
+     "field": "resist_twohand",
+     "sql": "resist_twohand",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_DAGGER",
+     "field": "resist_dagger",
+     "sql": "resist_dagger",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_BELL",
+     "field": "resist_bell",
+     "sql": "resist_bell",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_FAN",
+     "field": "resist_fan",
+     "sql": "resist_fan",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_BOW",
+     "field": "resist_bow",
+     "sql": "resist_bow",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_FIRE",
+     "field": "resist_fire",
+     "sql": "resist_fire",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_ELECT",
+     "field": "resist_elect",
+     "sql": "resist_elect",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_MAGIC",
+     "field": "resist_magic",
+     "sql": "resist_magic",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_WIND",
+     "field": "resist_wind",
+     "sql": "resist_wind",
+     "group": "Resists"
+    },
+    {
+     "txt": "RESIST_POISON",
+     "field": "resist_poison",
+     "sql": "resist_poison",
+     "group": "Resists"
+    },
+    {
+     "txt": "DAM_MULTIPLY",
+     "kind": "real",
+     "group": "Combat"
+    },
+    {
+     "txt": "SUMMON",
+     "group": "Misc"
+    },
+    {
+     "txt": "DRAIN_SP",
+     "group": "Misc"
+    },
+    {
+     "txt": "MOB_COLOR",
+     "group": "Misc"
+    },
+    {
+     "txt": "POLYMORPH_ITEM",
+     "group": "Misc"
+    },
+    {
+     "txt": "SKILL_LEVEL0",
+     "field": "skills[0].level",
+     "sql": "skill_level0",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_VNUM0",
+     "field": "skills[0].vnum",
+     "sql": "skill_vnum0",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_LEVEL1",
+     "field": "skills[1].level",
+     "sql": "skill_level1",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_VNUM1",
+     "field": "skills[1].vnum",
+     "sql": "skill_vnum1",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_LEVEL2",
+     "field": "skills[2].level",
+     "sql": "skill_level2",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_VNUM2",
+     "field": "skills[2].vnum",
+     "sql": "skill_vnum2",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_LEVEL3",
+     "field": "skills[3].level",
+     "sql": "skill_level3",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_VNUM3",
+     "field": "skills[3].vnum",
+     "sql": "skill_vnum3",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_LEVEL4",
+     "field": "skills[4].level",
+     "sql": "skill_level4",
+     "group": "Skills"
+    },
+    {
+     "txt": "SKILL_VNUM4",
+     "field": "skills[4].vnum",
+     "sql": "skill_vnum4",
+     "group": "Skills"
+    },
+    {
+     "txt": "SP_BERSERK",
+     "group": "Special points"
+    },
+    {
+     "txt": "SP_STONESKIN",
+     "group": "Special points"
+    },
+    {
+     "txt": "SP_GODSPEED",
+     "group": "Special points"
+    },
+    {
+     "txt": "SP_DEATHBLOW",
+     "group": "Special points"
+    },
+    {
+     "txt": "SP_REVIVE",
+     "group": "Special points"
+    }
+   ]
+  }
+ }
+}

@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/VERSION ETERPROTO_VERSION LIMIT_COUNT 1)
 project(eterproto VERSION ${ETERPROTO_VERSION} LANGUAGES CXX RC)
+# Shown in the exe properties (Details: Copyright), eterproto-cli --version and the GUI's Help > About.
+set(ETERPROTO_AUTHOR "martysama0134")
+set(ETERPROTO_URL "https://github.com/martysama0134/EterProtoRemix")
+set(ETERPROTO_COPYRIGHT "Copyright (C) 2026 ${ETERPROTO_AUTHOR}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -65,7 +69,8 @@ target_include_directories(eterproto_app_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR
 find_package(Snappy CONFIG REQUIRED)
 target_link_libraries(eterproto_app_core PUBLIC eterproto Snappy::snappy)
 target_compile_definitions(eterproto_app_core PRIVATE _CRT_SECURE_NO_WARNINGS)
-target_compile_definitions(eterproto_app_core PUBLIC ETERPROTO_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(eterproto_app_core PUBLIC ETERPROTO_VERSION="${PROJECT_VERSION}"
+  ETERPROTO_AUTHOR="${ETERPROTO_AUTHOR}" ETERPROTO_URL="${ETERPROTO_URL}" ETERPROTO_COPYRIGHT="${ETERPROTO_COPYRIGHT}")
 
 file(GLOB ETERPROTO_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
 add_executable(eterproto_tests ${ETERPROTO_TESTS})

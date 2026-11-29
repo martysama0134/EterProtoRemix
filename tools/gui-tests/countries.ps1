@@ -279,6 +279,44 @@ exec findstr r207 "{WORK}\import-other\eterproto.json"
 close
 '@
 
+# A client that keeps its countries in <pack>\locale\<country>: picking the pack folder reads its locale folder.
+& $cli pack all --countries --schema r156 --in $ws --out (Join-Path $work 'clientpack\locale') | Out-Null
+if ($LASTEXITCODE) { throw "packing the nested client failed (exit $LASTEXITCODE)" }
+New-Item -ItemType Directory -Force (Join-Path $work 'import-pack') | Out-Null
+Run-Steps 'import-pack' $ws @'
+frames 20
+pick {WORK}\clientpack
+pick {WORK}\import-pack
+click 20 11
+frames 5
+click 80 118
+frames 40
+shot {WORK}\14b-import-pack.png
+key enter
+frames 60
+exec cmd /c if not exist "{WORK}\import-pack\item_proto.txt" exit 1
+exec cmd /c if not exist "{WORK}\import-pack\de\item_names.txt" exit 1
+close
+'@
+
+# "countries_out": Tools (139, 11) > Pack all countries (170, 58) writes into the client's <pack>\locale\<country>.
+$ws = Join-Path $work 'packout'
+Seed $ws
+Set-Content -Encoding ascii (Join-Path $ws 'eterproto.json') '{"schema": "r156", "countries_out": "client/mypack/locale"}'
+Run-Steps 'packout' $ws @'
+frames 20
+click 139 11
+frames 5
+click 170 58
+frames 40
+shot {WORK}\14c-packout.png
+key escape
+frames 10
+exec cmd /c if not exist "{WS}\client\mypack\locale\de\item_proto" exit 1
+exec cmd /c if exist "{WS}\de\item_proto" exit 1
+close
+'@
+
 # Search box at (180, 67) also finds the picked country's names: de's 10 is renamed Schwert+0 here, and only the
 # search can bring that row to the top (y 138) for "Use fallback".
 $ws = Join-Path $work 'search'

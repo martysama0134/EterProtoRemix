@@ -383,6 +383,49 @@ TEST_CASE("Configured countries with no country folders packs the plain folder w
     CHECK(std::filesystem::exists(dir.Path() / "item_proto"));
 }
 
+TEST_CASE("countries_out sends pack --countries into a client's <pack>/locale/<country>; --out still wins")
+{
+    const TempDir dir;
+    SeedCountries(dir.Path());
+    REQUIRE(eterproto::WriteFile(dir.Path() / "eterproto.json", R"({"countries": true, "countries_out": "client/mypack/locale"})"));
+    const auto result = Cli(dir.Path(), { "pack", "all", "--in", Utf8(dir.Path()) });
+    INFO(result.out << result.err);
+    REQUIRE(result.exitCode == 0);
+    for (const auto* const country : { "de", "it" })
+    {
+        CAPTURE(country);
+        CHECK(std::filesystem::exists(dir.Path() / "client" / "mypack" / "locale" / country / "item_proto"));
+        CHECK_FALSE(std::filesystem::exists(dir.Path() / country / "item_proto"));
+    }
+
+    const auto other = dir.Path() / "other";
+    REQUIRE(Cli(dir.Path(), { "pack", "all", "--in", Utf8(dir.Path()), "--out", Utf8(other) }).exitCode == 0);
+    CHECK(std::filesystem::exists(other / "de" / "item_proto"));
+}
+
+TEST_CASE("unpack --countries on a client's pack folder reads the countries in its locale subfolder")
+{
+    const TempDir dir;
+    SeedCountries(dir.Path());
+    const auto pack = dir.Path() / "client" / "mypack";
+    REQUIRE(Cli(dir.Path(), { "pack", "all", "--countries", "--in", Utf8(dir.Path()), "--out", Utf8(pack / "locale") }).exitCode == 0);
+
+    const auto work = dir.Path() / "work";
+    const auto unpack = Cli(dir.Path(), { "unpack", "all", "--countries", "--in", Utf8(pack), "--out", Utf8(work) });
+    INFO(unpack.out << unpack.err);
+    REQUIRE(unpack.exitCode == 0);
+    CHECK(unpack.err.find("locale") != std::string::npos);   // says where it found the countries
+    CHECK(eterproto::ReadFile(work / "item_proto.txt") == eterproto::ReadFile(dir.Path() / "item_proto.txt"));
+    CHECK(eterproto::ReadFile(work / "de" / "item_names.txt") == eterproto::ReadFile(dir.Path() / "de" / "item_names.txt"));
+
+    // A folder that has country folders itself is read as it is, even next to a locale folder.
+    std::filesystem::create_directories(pack / "de");
+    REQUIRE(std::filesystem::copy_file(pack / "locale" / "de" / "item_proto", pack / "de" / "item_proto"));
+    const std::vector<const eterproto::Proto*> item{ &Standard().GetProto("item") };
+    CHECK(eterproto::app::ClientLocaleRoot(pack, item) == pack);
+    CHECK(eterproto::app::ClientLocaleRoot(dir.Path() / "client", item) == dir.Path() / "client");
+}
+
 TEST_CASE("A configured list packs those countries; --no-countries packs the plain folder")
 {
     const TempDir dir;

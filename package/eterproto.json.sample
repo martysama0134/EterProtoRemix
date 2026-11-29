@@ -15,5 +15,6 @@
     "ssh_options": []
   },
   "_write_example": { "r207": { "mob": { "struct": "r284", "compress": "snappy" } } },
-  "_countries_example": "\"countries\": true packs every country folder (de/, it/...) by default; [\"de\", \"it\"] only those"
+  "_countries_example": "\"countries\": true packs every country folder (de/, it/...) by default; [\"de\", \"it\"] only those",
+  "_countries_out_example": "\"countries_out\": \"../client/mypack/locale\" packs <country>/item_proto straight into a client that keeps its countries in <pack>/locale (relative to this file)"
 }

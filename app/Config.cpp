@@ -155,7 +155,7 @@ unsigned CodepageForCountry(std::string_view country)
 
 namespace {
 
-constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries" };
+constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries", "countries_out" };
 
 CountriesSetting ParseCountries(const Json& countries)
 {
@@ -216,7 +216,8 @@ std::map<std::string, std::map<std::string, WriteOverride>> ParseWrite(const Jso
     return out;
 }
 
-AppConfig FromDocument(const Json& document, const std::filesystem::path& schemaBase, const std::filesystem::path& defaultsBase)
+AppConfig FromDocument(const Json& document, const std::filesystem::path& schemaBase, const std::filesystem::path& defaultsBase,
+    const std::filesystem::path& countriesOutBase)
 {
     if (!document.IsObject())
         Fail("expected an object");
@@ -260,6 +261,12 @@ AppConfig FromDocument(const Json& document, const std::filesystem::path& schema
         config.write = ParseWrite(*write);
     if (const auto* const countries = document.Find("countries"); countries && !countries->IsNull())
         config.countries = ParseCountries(*countries);
+    if (const auto* const out = document.Find("countries_out"); out && !out->IsNull())
+    {
+        if (!out->IsString() || out->String().empty())
+            Fail("\"countries_out\" must be a folder (the one that gets a folder per country, a client's <pack>/locale say)");
+        config.countriesOut = (countriesOutBase / PathFromUtf8(out->String())).lexically_normal();   // one kind of slash in messages
+    }
     return config;
 }
 
@@ -285,7 +292,7 @@ AppConfig ParseConfig(std::string_view json, const std::filesystem::path& baseDi
     {
         Fail(error.what());
     }
-    return FromDocument(document, baseDir, baseDir);
+    return FromDocument(document, baseDir, baseDir, baseDir);
 }
 
 std::vector<std::filesystem::path> ConfigLayers(const std::filesystem::path& userProfile, const std::filesystem::path& exeDir,
@@ -320,6 +327,7 @@ AppConfig LoadLayeredConfig(const std::vector<std::filesystem::path>& layers)
     std::filesystem::path schemaBase;
     std::filesystem::path defaultsBase;
     std::filesystem::path countriesSource;
+    std::filesystem::path countriesOutBase;
     std::vector<std::filesystem::path> sources;
     for (const auto& file : layers)
     {
@@ -356,10 +364,12 @@ AppConfig LoadLayeredConfig(const std::vector<std::filesystem::path>& layers)
         }
         if (const auto* const countries = document.Find("countries"))
             countriesSource = countries->IsNull() ? std::filesystem::path{} : file;
+        if (const auto* const out = document.Find("countries_out"))
+            countriesOutBase = out->IsNull() ? std::filesystem::path{} : file.parent_path();
         merged = Json::Merge(merged, document);
         sources.insert(sources.begin(), file);
     }
-    auto config = FromDocument(merged, schemaBase, defaultsBase);
+    auto config = FromDocument(merged, schemaBase, defaultsBase, countriesOutBase);
     config.sources = std::move(sources);
     if (config.countries)
         config.countriesSource = std::move(countriesSource);

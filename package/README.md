@@ -3,7 +3,8 @@
 One tool for item_proto and mob_proto: txt, SQL and the client binaries, driven by a JSON schema you can edit.
 
 Two programs: `eterproto-cli.exe` for the command line and scripts, `eterproto-gui.exe` to browse and edit the txt
-files (see [GUI](#gui)). `eterproto-cli --version` prints the version.
+files (see [GUI](#gui)). `eterproto-cli --version` prints the version, the author and the project page (`version --json`
+adds `author` and `url`); in the GUI they are under Help > About, with Copy version for bug reports.
 
 ## Quick use
 
@@ -231,6 +232,11 @@ myproto/
   shared txt gets every row of every country (values from the country with the most rows, or `--base de`), each
   country gets its full names file, and the root names are a copy of `en` (or `--names-base CC`; without either no
   root file is written). Every difference between the countries is listed (missing vnums, values that differ).
+  Many clients keep the countries one level down, in `<pack>\locale\<country>`: `--in` can name the pack folder
+  (a note says it read its `locale` folder). The GUI's Unpack client locales takes either folder too.
+- `"countries_out": "..\client\mypack\locale"` in `eterproto.json` (relative to that file) is where `pack --countries`
+  and the GUI's Pack all countries put `<country>/item_proto` when no `--out` is given, so a workspace packs straight
+  into the client.
 - `--country de` works on one country: `pack`, `check`, `update` (edits `de/item_names.txt`), `convert` and `unpack`
   (which writes only `de/item_names.txt` when the shared txt exists and lists how de differs from it).
 - `eterproto-cli check all --countries` adds a translation report: missing names, names the same as the root names
@@ -321,6 +327,13 @@ Everything lives in one JSON file (`schemas/r156.json` for the default profile).
 
 Mistakes are reported with their place in the file, for example
 `r156.json: protos.item.columns[12].tokens: unknown token table "anti_flg"`.
+
+**Sample: a custom profile in a workspace.** `samples\custom-profile\` is a folder set up for a server whose protos
+differ from r156, without touching the built-in profiles: its `eterproto.json` names `custom.profile.json`, which
+`"extends": "r156"` and adds one mob column (`SCALE`, an `i16` after `LEVEL` in the client record, so the mob struct
+is 257 bytes) and one item type with its own subtypes. Open the folder in the GUI or run `eterproto-cli check all`
+inside it. Arrays replace the parent's (a token list or the column list is written out in full), objects merge key by
+key, and `null` deletes an inherited key.
 
 ## License
 

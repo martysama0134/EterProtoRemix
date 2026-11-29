@@ -1259,6 +1259,13 @@ void App::DrawMenu()
                                    : "Needs an \"sql\" section in this folder's eterproto.json (see eterproto.json.sample).");
         ImGui::EndMenu();
     }
+    // After Tools: the right-aligned profile / code page combos don't move.
+    if (ImGui::BeginMenu("Help"))
+    {
+        if (ImGui::MenuItem("About EterProto ReMIX"))
+            modal_ = "About EterProto ReMIX";
+        ImGui::EndMenu();
+    }
     if (!tabs_.empty())
         DrawProfileAndCodepage();
     ImGui::EndMenuBar();
@@ -1290,7 +1297,9 @@ void App::PackCountries()
     std::vector<const Proto*> protos;
     for (const auto& tab : tabs_)
         protos.push_back(tab.proto);
-    const auto results = app::MultiPack(protos, countries_, app::CountryRunOptions{ folder_, folder_, false, writes });
+    // "countries_out" (a client's <pack>/locale, say) like eterproto-cli pack, else next to the names.
+    const auto out = workspace.config.countriesOut.value_or(folder_);
+    const auto results = app::MultiPack(protos, countries_, app::CountryRunOptions{ folder_, out, false, writes });
 
     constexpr std::size_t kShownLines = 30;
     std::vector<std::string> lines;
@@ -1308,8 +1317,8 @@ void App::PackCountries()
         failed = failed || result.exit != 0;
     }
     std::string text = failed ? "Packing stopped; see below.\n\n"
-                              : "Packed " + std::to_string(countries_.size()) + " countries: " + std::to_string(binaries) + " binaries, "
-            + std::to_string(backups) + " backups.\n\n";
+                              : "Packed " + std::to_string(countries_.size()) + " countries into " + PathToUtf8(out) + ": "
+            + std::to_string(binaries) + " binaries, " + std::to_string(backups) + " backups.\n\n";
     for (std::size_t i = 0; i < lines.size() && i < kShownLines; ++i)
         text += lines[i] + "\n";
     if (lines.size() > kShownLines)
@@ -1321,8 +1330,8 @@ void App::PackCountries()
 
 void App::ImportLocales()
 {
-    const auto client = PickFolder(window_, L"Pick the client's locale folder (the one with de, it, ... in it)");
-    if (!client)
+    const auto picked = PickFolder(window_, L"Pick the client's locale folder (the one with de, it, ... in it) or the pack folder that has it");
+    if (!picked)
         return;
     const auto dest = PickFolder(window_, L"Pick the folder for the shared txt files and the country names");
     if (!dest)
@@ -1343,9 +1352,12 @@ void App::ImportLocales()
     for (const auto& proto : schema->Protos())
         if (proto.binary)
             protos.push_back(&proto);
+    // A pack folder with the countries in its locale subfolder is fine too.
+    const auto client = std::optional<std::filesystem::path>(app::ClientLocaleRoot(*picked, protos));
     auto countries = app::DetectCountries(*client, protos, app::CountryFiles::Binary);
     if (countries.empty())
-        throw std::runtime_error("no country folders with " + profile.id.name + " binaries in " + PathToUtf8(*client));
+        throw std::runtime_error("no country folders with " + profile.id.name + " binaries in " + PathToUtf8(*picked)
+            + " (nor in its locale folder)");
 
     // The destination must reopen with the profile the client is read with.
     std::error_code ec;
@@ -2071,6 +2083,25 @@ void App::DrawModals()
         ImGui::Spacing();
     };
     const ImVec2 button(ImGui::GetFontSize() * 8, 0);
+    if (ImGui::BeginPopupModal("About EterProto ReMIX", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        const std::string version = std::string("EterProto ReMIX GUI ") + ETERPROTO_VERSION + (sizeof(void*) == 8 ? " (x64)" : " (x86)");
+        ImGui::TextUnformatted(version.c_str());
+        ImGui::TextDisabled("item_proto / mob_proto: txt files, client binaries and SQL");
+        ImGui::Spacing();
+        ImGui::Text("by %s", ETERPROTO_AUTHOR);
+        ImGui::TextLinkOpenURL(ETERPROTO_URL);
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s. MIT licence; the libraries it links are listed in THIRD-PARTY-NOTICES.txt next to the exe.", ETERPROTO_COPYRIGHT);
+        ImGui::Spacing();
+        // For bug reports: the exact build in one paste.
+        if (ImGui::Button("Copy version", button))
+            ImGui::SetClipboardText(version.c_str());
+        ImGui::SameLine();
+        if (ImGui::Button("Close", button) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
     if (ImGui::BeginPopupModal("Unsaved changes", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         std::string list;

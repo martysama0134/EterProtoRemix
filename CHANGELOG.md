@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Sample custom profile:** `samples\custom-profile\` (in the zip and the setup) is a workspace whose
+  `eterproto.json` uses a profile that extends r156 with one more mob column and client field (mob record 257 bytes)
+  and one more item type with subtypes; see Customizing the schema in the README.
+- **Author in the exe properties:** both exes carry the copyright (Properties > Details) and the project page.
+  `eterproto-cli --version` adds a second line with the author and the page (the first line is unchanged);
+  `version --json` adds `author` and `url`.
+- **GUI: Help > About** shows the version (with x64 / x86), the author, the project link, the licence, and Copy
+  version for bug reports.
+- **Clients with the countries in `<pack>/locale/<country>`:** `unpack --countries --in <pack>` and the GUI's Unpack
+  client locales read the `locale` subfolder when the folder itself has no country folders (a note says so).
+  `"countries_out"` in `eterproto.json` (relative to that file) is where `pack --countries` and Pack all countries
+  write when there is no `--out`, e.g. straight into `<pack>/locale`.
+
 ## 2.4.0
 
 - **GUI: sort by several columns.** Shift+click more headers, or Sort on the Where line: ORDER BY / THEN BY rows

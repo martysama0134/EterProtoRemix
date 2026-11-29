@@ -257,7 +257,9 @@ TEST_CASE("The tool runs end to end and reports usage errors")
     CHECK(std::filesystem::path(exe).filename() == "eterproto-cli.exe");
     const auto version = eterproto::app::RunProcess({ exe, "--version" }, {});
     CHECK(version.exitCode == 0);
-    CHECK(version.out == std::string("eterproto-cli ") + ETERPROTO_VERSION + "\r\n");
+    CHECK(version.out == std::string("eterproto-cli ") + ETERPROTO_VERSION + "\r\nby " + ETERPROTO_AUTHOR + " - " + ETERPROTO_URL + "\r\n");
+    const auto json = eterproto::app::RunProcess({ exe, "version", "--json" }, {});
+    CHECK(json.out.find(std::string("\"author\": \"") + ETERPROTO_AUTHOR + "\"") != std::string::npos);
 }
 
 TEST_CASE("A missing --out folder is created")

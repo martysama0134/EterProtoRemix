@@ -89,7 +89,8 @@ TEST_CASE("--version and version print the version")
 {
     CHECK(Parse({ "--version" }).options.command == Command::Version);
     CHECK(Parse({ "version" }).options.command == Command::Version);
-    CHECK(eterproto::app::VersionLine() == std::string("eterproto-cli ") + ETERPROTO_VERSION + "\n");
+    // First line stays "eterproto-cli X.Y.Z" for scripts; the author and the project page follow.
+    CHECK(eterproto::app::VersionLine() == std::string("eterproto-cli ") + ETERPROTO_VERSION + "\nby " + ETERPROTO_AUTHOR + " - " + ETERPROTO_URL + "\n");
 }
 
 TEST_CASE("--write-struct takes proto=struct and repeats; --compress takes lzo or snappy")

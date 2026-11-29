@@ -20,3 +20,6 @@
 *.7z binary
 *.exe binary
 *.dll binary
+
+### proto txt samples: byte-exact (CRLF, code-page names), never normalised
+package/samples/**/*.txt -text

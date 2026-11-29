@@ -215,6 +215,24 @@ TEST_CASE("countries: true, a list or false")
     CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries": ["../x"]})", "."), doctest::Contains("\"countries\""), ConfigError);
 }
 
+TEST_CASE("countries_out is relative to the file that set it; null clears it")
+{
+    const Dirs dirs;
+    dirs.Put("user", R"({"countries_out": "client/mypack/locale"})");
+    dirs.Put("in", R"({"codepage": "de"})");
+    const auto config = LoadLayeredConfig(dirs.Layers());
+    REQUIRE(config.countriesOut);
+    CHECK(*config.countriesOut == dirs / "user" / "client" / "mypack" / "locale");
+
+    dirs.Put("in", R"({"countries_out": null})");
+    CHECK_FALSE(LoadLayeredConfig(dirs.Layers()).countriesOut);
+
+    using eterproto::app::ParseConfig;
+    CHECK(*ParseConfig(R"({"countries_out": "out"})", "base").countriesOut == std::filesystem::path("base") / "out");
+    CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_out": 3})", "."), doctest::Contains("\"countries_out\""), ConfigError);
+    CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_out": ""})", "."), doctest::Contains("\"countries_out\""), ConfigError);
+}
+
 TEST_CASE("countries keeps the file that set it; null clears it")
 {
     const Dirs dirs;
