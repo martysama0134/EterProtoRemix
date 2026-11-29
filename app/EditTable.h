@@ -65,6 +65,7 @@ public:
     bool Undo();
     bool Redo();
     std::size_t UndoDepth() const noexcept { return undo_.size(); }
+    std::size_t RedoDepth() const noexcept { return redo_.size(); }
 
     void MarkSaved();
     // True when the row was in the file as of the last save.

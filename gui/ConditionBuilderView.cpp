@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "Statement.h"
+#include "Icons.h"
 #include "Theme.h"
 
 #include <eterproto/Text.h>
@@ -271,6 +272,7 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
     }
 
     std::size_t remove = state.parts.size();
+    auto add = false;
     for (std::size_t i = 0; i < state.parts.size(); ++i)
     {
         auto& part = state.parts[i];
@@ -351,16 +353,24 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
         DrawValueList(state);
 
         ImGui::SameLine();
-        if (ImGui::Button("x"))
+        if (IconButton("##remove", "", Icon::Cross))
             remove = i;
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Delete this condition");
+        // The next condition is added from the last one.
+        if (i + 1 == state.parts.size())
+        {
+            ImGui::SameLine();
+            if (IconButton("##add", "", Icon::Plus))
+                add = true;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Add a condition (AND; click it to make it OR)");
+        }
         ImGui::PopID();
     }
     if (remove < state.parts.size())
         state.parts.erase(state.parts.begin() + static_cast<std::ptrdiff_t>(remove));
-
-    if (ImGui::Button("+ condition"))
+    if (add || state.parts.empty())
     {
         app::BuildPart part;
         part.column = firstColumn;
@@ -368,8 +378,14 @@ BuilderAction DrawConditionBuilder(App& app, ProtoTab& tab, BuilderState& state,
         state.parts.push_back(part);
     }
 
-    // What it builds and how many rows that matches.
+    // Live (no button labels): the caller applies what it builds as it changes.
     const auto text = app::BuildWhere(proto, state.parts);
+    if (!addLabel)
+    {
+        built = text;
+        return BuilderAction::None;
+    }
+    // What it builds and how many rows that matches.
     const auto& table = tab.Table();
     if (text != state.countedText || table.Version() != state.countedVersion)
     {

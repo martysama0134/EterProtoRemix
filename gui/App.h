@@ -184,6 +184,9 @@ public:
     void PickCountry(int index);
     void ShowAllCountries(bool all);
     bool AllCountries() const noexcept { return allCountries_; }
+    // The language the root names are in when no country folder is it ("countries_base", en by default): its flag
+    // marks (root) and the root's LOCALE_NAME header. Empty when that language has a folder of its own.
+    std::string RootLanguage() const;
     // The schema column a table column shows (a country column shows LOCALE_NAME), and its header name.
     const Column& ColumnOf(const ProtoTab& tab, std::size_t column) const;
     std::string ColumnName(const ProtoTab& tab, std::size_t column) const;

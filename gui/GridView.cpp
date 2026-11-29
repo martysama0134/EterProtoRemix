@@ -3,6 +3,7 @@
 #include "App.h"
 #include "CellEdit.h"
 #include "Flags.h"
+#include "Icons.h"
 #include "Statement.h"
 #include "Theme.h"
 #include "TokenHelp.h"
@@ -61,58 +62,16 @@ void Hatch(ImVec2 min, ImVec2 max)
     draw->PopClipRect();
 }
 
-enum class Icon
-{
-    Filter,
-    Sort,
-};
-
-// A button with a small drawn icon before its label (the font has no icon glyphs); pressed when clicked.
-bool IconButton(const char* id, const char* label, Icon icon, bool active)
-{
-    const auto& style = ImGui::GetStyle();
-    const auto em = ImGui::GetFontSize();
-    const auto side = std::floor(em * 0.8f);
-    const auto gap = style.ItemInnerSpacing.x;
-    const ImVec2 size{ style.FramePadding.x * 2 + side + gap + ImGui::CalcTextSize(label).x, ImGui::GetFrameHeight() };
-    if (active)
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-    const auto pressed = ImGui::Button(id, size);
-    if (active)
-        ImGui::PopStyleColor();
-
-    auto* const draw = ImGui::GetWindowDrawList();
-    const auto min = ImGui::GetItemRectMin();
-    const ImVec2 at{ min.x + style.FramePadding.x, min.y + std::floor((size.y - side) / 2) };
-    const auto text = ImGui::GetColorU32(ImGuiCol_Text);
-    const auto point = [&](float x, float y) { return ImVec2(at.x + x * side, at.y + y * side); };
-    if (icon == Icon::Filter)
-    {
-        // A funnel.
-        const ImVec2 funnel[] = { point(0, 0.05f), point(1, 0.05f), point(0.62f, 0.5f), point(0.62f, 1), point(0.38f, 0.82f), point(0.38f, 0.5f) };
-        draw->AddPolyline(funnel, IM_ARRAYSIZE(funnel), text, ImDrawFlags_Closed, 1.2f);
-    }
-    else
-    {
-        // A down arrow beside bars getting shorter.
-        const auto arrow = ImGui::GetColorU32(AccentTextColour());
-        draw->AddLine(point(0.2f, 0), point(0.2f, 0.9f), arrow, 1.4f);
-        draw->AddTriangleFilled(point(0, 0.65f), point(0.4f, 0.65f), point(0.2f, 1), arrow);
-        draw->AddLine(point(0.5f, 0.15f), point(1, 0.15f), text, 1.4f);
-        draw->AddLine(point(0.5f, 0.5f), point(0.85f, 0.5f), text, 1.4f);
-        draw->AddLine(point(0.5f, 0.85f), point(0.7f, 0.85f), text, 1.4f);
-    }
-    draw->AddText({ at.x + side + gap, min.y + style.FramePadding.y }, text, label);
-    return pressed;
-}
-
-// Rows of [on] [column] [ASC/DESC] [up] [down] [x]: edits sortDraft, Apply hands it to the grid's headers.
+// Rows of [on] [column] [ASC/DESC] [up] [down] [x], the last one with [+] and Apply: edits sortDraft, Apply hands it
+// to the grid's headers.
 void DrawSortPanel(ProtoTab& tab)
 {
     const auto em = ImGui::GetFontSize();
     auto& keys = tab.sortDraft;
     std::size_t remove = keys.size();
     std::size_t up = keys.size();
+    auto add = false;
+    auto apply = false;
     for (std::size_t i = 0; i < keys.size(); ++i)
     {
         auto& key = keys[i];
@@ -135,25 +94,36 @@ void DrawSortPanel(ProtoTab& tab)
         if (ImGui::ArrowButton("##down", ImGuiDir_Down) && i + 1 < keys.size())
             up = i + 1;
         ImGui::SameLine();
-        if (ImGui::Button("x"))
+        if (IconButton("##remove", "", Icon::Cross))
             remove = i;
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Remove this column from the sort");
+        if (i + 1 == keys.size())
+        {
+            ImGui::SameLine();
+            if (IconButton("##add", "", Icon::Plus))
+                add = true;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Sort by one more column: it orders the rows that are equal on the ones above");
+            ImGui::SameLine();
+            if (IconButton("##apply", "Apply", Icon::Check))
+                apply = true;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Sort the grid: the first column sorts first; the next ones order rows that are equal on it");
+        }
         ImGui::PopID();
     }
     if (up < keys.size())
         std::swap(keys[up - 1], keys[up]);
     if (remove < keys.size())
         keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(remove));
-    if (ImGui::Button("+ column"))
+    if (add || keys.empty())
         keys.push_back({ tab.cell < tab.proto->columns.size() ? tab.cell : tab.columns.front(), false, true });
-    ImGui::SameLine();
-    if (ImGui::Button("Apply"))
+    if (apply)
     {
         tab.sortPending = true;
         tab.sortOpen = false;
     }
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("The first column sorts first; the next ones order rows that are equal on it.");
 }
 
 // The Where line from the builder or a cell's Filter menu; a condition longer than the line holds is not cut short.
@@ -280,9 +250,22 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     }
     ImGui::SameLine();
     if (IconButton("##filter", "Filter", Icon::Filter, tab.builder.open))
+    {
         tab.builder.open = !tab.builder.open;
+        if (tab.builder.open)
+        {
+            // Reopened on the line it left: go on from there; otherwise build on what the line says now.
+            if (std::string(tab.where) != tab.builder.written)
+            {
+                tab.builder.base = tab.where;
+                tab.builder.parts.clear();
+            }
+            tab.builder.written = tab.where;
+        }
+    }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Build the Where condition from lists: column, operator, values picked from the data");
+        ImGui::SetTooltip("Build the Where condition from lists: column, operator, values picked from the data.\n"
+                          "The grid filters as you go; what the line said before stays, joined with AND.");
     ImGui::SameLine();
     if (IconButton("##sort", "Sort", Icon::Sort, tab.sortOpen))
     {
@@ -313,15 +296,17 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     if (bad)
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", tab.filterError.c_str());
 
+    // A line typed by hand (or cleared) while the builder is open is the user's again: the builder closes.
+    if (tab.builder.open && std::string(tab.where) != tab.builder.written)
+        tab.builder.open = false;
     if (tab.builder.open)
     {
         std::string built;
-        const auto action = DrawConditionBuilder(app, tab, tab.builder, built, "Set as Where", "Add to Where");
-        if (action != BuilderAction::None)
-        {
-            SetWhere(tab, action == BuilderAction::Replace ? built : app::AddCondition(tab.where, built));
-            tab.builder.open = false;
-        }
+        DrawConditionBuilder(app, tab, tab.builder, built, nullptr, nullptr);
+        const auto target = built.empty() ? tab.builder.base : app::AddCondition(tab.builder.base, built);
+        if (target != tab.where)
+            SetWhere(tab, target);
+        tab.builder.written = tab.where;
         ImGui::Separator();
     }
     if (tab.sortOpen)
@@ -533,6 +518,8 @@ enum class BarIcon
     Check,
     Cross,
     Reload,
+    Undo,
+    Redo,
 };
 
 // A small icon button of the row bar; true when clicked and enabled.
@@ -581,6 +568,18 @@ bool BarButton(const char* id, BarIcon icon, bool enabled, const char* tooltip)
         draw->AddTriangleFilled({ tip.x + r * 0.55f, tip.y }, { tip.x - r * 0.15f, tip.y - r * 0.5f }, { tip.x - r * 0.15f, tip.y + r * 0.5f }, colour);
         break;
     }
+    case BarIcon::Undo:
+    case BarIcon::Redo:
+    {
+        // A hook: an arc over the top, its arrow head pointing left (undo) or right (redo).
+        const auto side = icon == BarIcon::Undo ? -1.0f : 1.0f;
+        const ImVec2 centre{ c.x, c.y + r * 0.35f };
+        draw->PathArcTo(centre, r * 0.85f, 3.14159f + 0.2f, 2 * 3.14159f - 0.2f, 12);
+        draw->PathStroke(colour, ImDrawFlags_None, thick);
+        const ImVec2 tip{ centre.x + side * r * 0.85f * std::cos(0.2f), centre.y + r * 0.85f * std::sin(0.2f) - r * 0.1f };
+        draw->AddTriangleFilled({ tip.x - r * 0.45f, tip.y - r * 0.05f }, { tip.x + r * 0.45f, tip.y - r * 0.05f }, { tip.x, tip.y + r * 0.5f }, colour);
+        break;
+    }
     }
     ImGui::EndDisabled();
     if (hovered)
@@ -608,6 +607,11 @@ void DrawRowBar(App& app, ProtoTab& tab)
         app.Guard([&] { app.CancelDraft(tab); });
     if (BarButton("##reload", BarIcon::Reload, !draft, "Reload the files from disk (asks about unsaved edits first)"))
         app.Guard([&] { app.ReloadFiles(); });
+    ImGui::SameLine(0.0f, ImGui::GetFontSize());
+    if (BarButton("##undo", BarIcon::Undo, table.UndoDepth() > 0, "Undo (Ctrl+Z)"))
+        app.Guard([&] { tab.Table().Undo(); });
+    if (BarButton("##redo", BarIcon::Redo, table.RedoDepth() > 0, "Redo (Ctrl+Y)"))
+        app.Guard([&] { tab.Table().Redo(); });
     ImGui::AlignTextToFramePadding();
     // A button may have just added or dropped the draft.
     if (tab.draft != kNoColumn && tab.draft < table.Size() && !table.Deleted(tab.draft) && keyed)
@@ -863,6 +867,15 @@ void DrawGrid(App& app, ProtoTab& tab)
             ImGui::TableHeader(ImGui::TableGetColumnName(static_cast<int>(i)));
             DrawFlag(ImGui::GetWindowDrawList(), { pos.x, pos.y + (ImGui::GetTextLineHeight() - size.y) * 0.5f }, size,
                 tab.source->Countries()[column - tab.proto->columns.size()]);
+        }
+        else if (const auto language = app.RootLanguage(); column == tab.proto->locale && !language.empty())
+        {
+            // The root names in country mode: the flag of the language they are in.
+            const auto size = FlagSize();
+            const auto pos = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos({ pos.x + size.x + ImGui::GetStyle().ItemInnerSpacing.x, pos.y });
+            ImGui::TableHeader(ImGui::TableGetColumnName(static_cast<int>(i)));
+            DrawFlag(ImGui::GetWindowDrawList(), { pos.x, pos.y + (ImGui::GetTextLineHeight() - size.y) * 0.5f }, size, language);
         }
         else
             ImGui::TableHeader(ImGui::TableGetColumnName(static_cast<int>(i)));

@@ -17,6 +17,10 @@ struct BuilderState
 {
     std::vector<app::BuildPart> parts;
     bool open = false;   // the grid's panel under the Where line
+    // The grid's builder is live: the Where line is base (what it said when the builder opened) AND the built
+    // condition. written is the line as the builder last left it; a line typed by hand since closes the builder.
+    std::string base;
+    std::string written;
 
     // "Suggested values" of one part: the column's tokens, else the values its rows have.
     int listPart = -1;

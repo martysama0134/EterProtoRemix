@@ -119,8 +119,8 @@ Expect 'item 14 ITEM_TYPE' $rows['14'][2] 'FOO'
 Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
 
-# Where built with the builder (Filter at 1083 93: column 205 119, its "..." values 718 119, Set as Where 120 145):
-# ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
+# Where built with the builder (Filter at 1083 93: column 205 119, its "..." values 718 119; the grid filters live,
+# Filter again closes it): ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
 # "SUB_TYPE != ARMOR_BODY" adds to it: the first row is then 9600, deleted and saved.
 $ws2 = Join-Path $work 'ws2'
 New-Item -ItemType Directory -Force $ws2 | Out-Null
@@ -146,9 +146,9 @@ type ARMOR
 key enter
 frames 5
 shot {WORK}\6-builder.png
-move 120 145
+move 1083 93
 frames 3
-click 120 145
+click 1083 93
 frames 20
 move 510 138
 frames 3
@@ -176,8 +176,8 @@ $kept = [IO.File]::ReadAllLines((Join-Path $ws2 'item_proto.txt'), [Text.Encodin
 if ($kept -contains '9600') { throw 'item 9600 should be deleted (the first row of ITEM_TYPE = ITEM_ARMOR AND SUB_TYPE != ARMOR_BODY)' }
 if ($kept -notcontains '9001') { throw 'item 9001 should stay' }
 
-# Sort... (1140 93): ORDER BY ITEM_TYPE (column 200 119), + column (38 145) GOLD (200 145) switched to DESC (339 145),
-# Apply (95 171). The first row is then the ITEM_NONE with the most GOLD, 28530 (28531 and 28532 have as much and come
+# Sort... (1140 93): ORDER BY ITEM_TYPE (column 200 119), + (478 119) adds GOLD (200 145) switched to DESC (339 145),
+# Apply (520 145, on the last row). The first row is then the ITEM_NONE with the most GOLD, 28530 (28531 and 28532 have as much and come
 # after it in file order): deleted and saved.
 $ws3 = Join-Path $work 'ws3'
 New-Item -ItemType Directory -Force $ws3 | Out-Null
@@ -195,9 +195,9 @@ frames 10
 type ITEM_TYPE
 key enter
 frames 5
-move 38 145
+move 478 119
 frames 3
-click 38 145
+click 478 119
 frames 5
 move 200 145
 frames 3
@@ -211,9 +211,9 @@ frames 3
 click 339 145
 frames 5
 shot {WORK}\9-sort-panel.png
-move 95 171
+move 520 145
 frames 3
-click 95 171
+click 520 145
 frames 20
 shot {WORK}\10-sorted.png
 move 60 138
@@ -231,7 +231,7 @@ if ($kept -contains '28530') { throw 'item 28530 should be deleted (the first ro
 if ($kept -notcontains '28531') { throw 'item 28531 should stay' }
 
 # LEVEL, the items' limit of type LEVEL, leads the builder's and the Sort panel's column lists. The builder's
-# LEVEL = 75 (value 600 119) leaves 180..189 first: 180 is deleted. Sort LEVEL DESC (339 119), Apply (95 145) puts
+# LEVEL = 75 (value 600 119; Filter again closes the builder) leaves 180..189 first: 180 is deleted. Sort LEVEL DESC (339 119), Apply (520 119) puts
 # the level 120 items first, 360 first of them: deleted too.
 $ws4 = Join-Path $work 'ws4'
 New-Item -ItemType Directory -Force $ws4 | Out-Null
@@ -255,9 +255,9 @@ click 600 119
 frames 3
 type 75
 frames 5
-move 120 145
+move 1083 93
 frames 3
-click 120 145
+click 1083 93
 frames 20
 shot {WORK}\11-level-where.png
 move 60 138
@@ -287,9 +287,9 @@ move 339 119
 frames 3
 click 339 119
 frames 5
-move 95 145
+move 520 119
 frames 3
-click 95 145
+click 520 119
 frames 20
 shot {WORK}\12-level-sorted.png
 move 60 138

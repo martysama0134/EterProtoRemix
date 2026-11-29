@@ -229,7 +229,7 @@ exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\examp
 close
 '@
 
-# Mass update's Where... (1124 274) opens the builder at the mouse: its value field 1235 313, Add to WHERE 768 339. The
+# Mass update's Where... (1124 274) opens the builder at the mouse: its value field 915 313, Add to WHERE 1158 313. The
 # vnum = 290 it adds limits GOLD * 1.3 to item 290 (15000 -> 19500); item 11 keeps 100.
 Run-Steps 'mass-where' $massWhere @'
 frames 20
@@ -239,15 +239,15 @@ move 1124 274
 frames 3
 click 1124 274
 frames 10
-move 1235 313
+move 915 313
 frames 3
-click 1235 313
+click 915 313
 frames 5
 type 290
 frames 5
-move 768 339
+move 1158 313
 frames 3
-click 768 339
+click 1158 313
 frames 20
 shot {WORK}\18-mass-where.png
 click 259 367

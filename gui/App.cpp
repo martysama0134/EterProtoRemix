@@ -704,8 +704,17 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         allCountries_ = false;
         picked_ = -1;
         if (const auto remembered = settings_.recentCountries.find(PathToUtf8(dir)); remembered != settings_.recentCountries.end())
+        {
             if (const auto found = std::find(countries_.begin(), countries_.end(), remembered->second); found != countries_.end())
                 picked_ = static_cast<int>(found - countries_.begin());
+        }
+        else
+        {
+            // First time here: the default language when it has a folder (else the root names, which are in it).
+            for (std::size_t i = 0; i < countries_.size(); ++i)
+                if (IsBaseCountry(countries_[i]))
+                    picked_ = static_cast<int>(i);
+        }
         ApplyColumns();
         for (auto& tab : tabs_)
         {
@@ -2472,7 +2481,10 @@ void App::DrawCountryPicker()
         {
             const auto min = ImGui::GetItemRectMin();
             const auto mid = min.y + (ImGui::GetItemRectSize().y - flag.y) * 0.5f;
-            draw->AddRect({ min.x, mid }, { min.x + flag.x, mid + flag.y }, dim);
+            if (const auto language = RootLanguage(); !language.empty())
+                DrawFlag(draw, { min.x, mid }, flag, language);
+            else
+                draw->AddRect({ min.x, mid }, { min.x + flag.x, mid + flag.y }, dim);
             draw->AddText({ min.x + codeX, min.y }, text, "(root)");
             draw->AddText({ min.x + languageX + font * 1.0f, min.y }, dim, (tab ? tab->proto->namesFile + ", the fallback" : std::string("the fallback")).c_str());
         }
@@ -2540,7 +2552,15 @@ void App::DrawCountryPicker()
     if (ImGui::BeginComboPreview())
     {
         if (picked_ < 0)
+        {
+            const auto pos = ImGui::GetCursorScreenPos();
+            if (const auto language = RootLanguage(); !language.empty())
+            {
+                DrawFlag(ImGui::GetWindowDrawList(), { pos.x, pos.y + (ImGui::GetTextLineHeight() - flag.y) * 0.5f }, flag, language);
+                ImGui::SetCursorScreenPos({ pos.x + flag.x + ImGui::GetStyle().ItemInnerSpacing.x, pos.y });
+            }
             ImGui::TextUnformatted("(root)");
+        }
         else
         {
             const auto& country = countries_[static_cast<std::size_t>(picked_)];
@@ -2552,6 +2572,16 @@ void App::DrawCountryPicker()
         }
         ImGui::EndComboPreview();
     }
+}
+
+std::string App::RootLanguage() const
+{
+    if (countries_.empty())
+        return {};
+    for (const auto& country : countries_)
+        if (IsBaseCountry(country))
+            return {};
+    return countriesBase_;
 }
 
 void App::OpenAddLanguage()
@@ -2708,6 +2738,12 @@ void App::DrawProfileAndCodepage()
     if (!countries_.empty())
     {
         DrawCountryPicker();
+        ImGui::SameLine();
+        auto all = allCountries_;
+        if (ImGui::Checkbox("All", &all))
+            ShowAllCountries(all);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Every country as a column of its own, next to the root names (View > All countries)");
         ImGui::SameLine(0, spacing * 3);
     }
 
