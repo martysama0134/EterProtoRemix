@@ -273,4 +273,19 @@ TEST_CASE("countries_base names the default language; en when absent")
     CHECK(ParseConfig(R"({"countries_base": "DE"})", ".").CountriesBase() == "de");
     CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_base": 3})", "."), doctest::Contains("\"countries_base\""), ConfigError);
     CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_base": "../x"})", "."), doctest::Contains("\"countries_base\""), ConfigError);
+    CHECK_THROWS_WITH_AS(ParseConfig(R"({"countries_base": "a\\b"})", "."), doctest::Contains("\"countries_base\""), ConfigError);
+}
+
+TEST_CASE("country_names names the names file of each country folder, per proto")
+{
+    using eterproto::app::ParseConfig;
+    CHECK(ParseConfig("{}", ".").countryNames.empty());
+    const auto config = ParseConfig(R"({"country_names": {"item": "{cc}/item_names_orig.txt", "mob": "mob_names_orig.txt", "_note": 1}})", ".");
+    CHECK(config.countryNames == std::map<std::string, std::string>{ { "item", "item_names_orig.txt" }, { "mob", "mob_names_orig.txt" } });
+    for (const auto* const bad : { R"({"country_names": "x.txt"})", R"({"country_names": {"item": 3}})", R"({"country_names": {"item": "sub/x.txt"}})",
+             R"({"country_names": {"item": ""}})", R"({"country_names": {"item": ".."}})" })
+    {
+        CAPTURE(bad);
+        CHECK_THROWS_WITH_AS(ParseConfig(bad, "."), doctest::Contains("\"country_names\""), ConfigError);
+    }
 }

@@ -108,7 +108,7 @@ void AddEncodeIssues(const Proto& proto, const Context& ctx, std::size_t from, c
             }
             continue;
         }
-        const auto file = CountryFile(country, proto.namesFile);
+        const auto file = CountryFile(country, proto.CountryNames());
         auto where = file;
         if (issue.row >= 1 && issue.row <= rows.size())
             where += " vnum " + std::to_string(rows[issue.row - 1][proto.key].number);
@@ -177,7 +177,7 @@ std::vector<ProtoResult> MultiPack(std::span<const Proto* const> protos, const s
             if (!fallback.vnums.empty() && proto->locale != kNoColumn)
                 report.Line("warning: " + country + ": " + std::to_string(fallback.vnums.size()) + " " + proto->name
                     + (fallback.vnums.size() == 1 ? " has" : "s have") + " no name in "
-                    + CountryFile(country, proto->namesFile) + " (" + std::to_string(fallback.root) + " from " + proto->namesFile + ", "
+                    + CountryFile(country, proto->CountryNames()) + " (" + std::to_string(fallback.root) + " from " + proto->namesFile + ", "
                     + std::to_string(fallback.korean) + " Korean)");
 
             Context encode(options.lenient);
@@ -339,7 +339,8 @@ std::vector<ProtoResult> MultiUnpack(std::span<const Proto* const> protos, const
             continue;
         const auto names = PathFromUtf8(proto->namesFile);
         for (std::size_t c = 0; c < loaded.size(); ++c)
-            add(run, c, options.out / PathFromUtf8(loaded[c].country) / names, RenderNames(*proto, loaded[c].rows), loaded[c].rows.size());
+            add(run, c, options.out / PathFromUtf8(loaded[c].country) / PathFromUtf8(proto->CountryNames()), RenderNames(*proto, loaded[c].rows),
+                loaded[c].rows.size());
         const auto rootFrom = !options.namesBase.empty() ? options.namesBase : among("en") ? std::string("en") : std::string();
         if (rootFrom.empty())
         {
@@ -421,7 +422,7 @@ std::vector<ProtoResult> UnpackOneCountry(std::span<const Proto* const> protos, 
         }
         if (proto->locale == kNoColumn)
             continue;
-        const auto names = options.out / PathFromUtf8(country) / PathFromUtf8(proto->namesFile);
+        const auto names = options.out / PathFromUtf8(country) / PathFromUtf8(proto->CountryNames());
         batch.Add(names, RenderNames(*proto, rows));
         pending.push_back({ run, 0, Report::Written{ names, rows.size() } });
     }
@@ -492,7 +493,7 @@ std::vector<ProtoResult> CheckCountries(std::span<const Proto* const> protos, co
         const auto root = ReadNamesFile(options.in / PathFromUtf8(names));
         std::map<std::string, std::optional<NamesRead>> files;
         for (const auto& country : countries)
-            files[country] = ReadNamesFile(options.in / PathFromUtf8(country) / PathFromUtf8(names));
+            files[country] = ReadNamesFile(options.in / PathFromUtf8(country) / PathFromUtf8(proto->CountryNames()));
         // The root names are usually a copy of one country (en): that one is not "untranslated".
         std::string rootSource;
         if (root)
@@ -506,7 +507,7 @@ std::vector<ProtoResult> CheckCountries(std::span<const Proto* const> protos, co
         for (const auto& country : countries)
         {
             const auto& file = files[country];
-            const auto where = CountryFile(country, names);
+            const auto where = CountryFile(country, proto->CountryNames());
             const auto codepage = CountryCodepage(country, workspaceCodepage);
             const auto warn = [&](const std::string& message) {
                 report.Line("warning: " + country + ": " + message);

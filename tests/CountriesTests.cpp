@@ -954,3 +954,36 @@ TEST_CASE("Add language: header-only names files, listed in countries when the c
     CHECK(eterproto::ReadFile(dir.Path() / "eterproto.json") == R"({"countries": true})");
     CHECK_THROWS_AS(eterproto::app::AddCountry(dir.Path(), "../x", protos), eterproto::app::CountryError);
 }
+
+TEST_CASE("country_names: the country folders keep their names under another file name")
+{
+    const TempDir dir;
+    SeedCountries(dir.Path());
+    // The same countries, their names files renamed the way some servers keep them (only the translated lines).
+    for (const auto* const country : { "de", "it" })
+        for (const auto* const proto : { "item", "mob" })
+        {
+            const auto from = dir.Path() / country / (std::string(proto) + "_names.txt");
+            if (std::filesystem::exists(from))
+                std::filesystem::rename(from, dir.Path() / country / (std::string(proto) + "_names_orig.txt"));
+        }
+    // Without the setting nothing is a country folder any more.
+    CHECK(Cli(dir.Path(), { "pack", "all", "--countries", "--in", Utf8(dir.Path()) }).exitCode != 0);
+
+    REQUIRE(eterproto::WriteFile(dir.Path() / "eterproto.json",
+        R"({"countries": true, "country_names": {"item": "{cc}/item_names_orig.txt", "mob": "mob_names_orig.txt"}})"));
+    const auto result = Cli(dir.Path(), { "pack", "all", "--in", Utf8(dir.Path()) });
+    INFO(result.out << result.err);
+    REQUIRE(result.exitCode == 0);
+    CHECK(PackedNames(dir.Path() / "de", "item") == std::map<std::int64_t, std::string>{ { 100, "Schwert" }, { 101, "D101" }, { 102, "D102" } });
+    CHECK(PackedNames(dir.Path() / "de", "mob").at(101) == "Wolf");
+    CHECK(PackedNames(dir.Path() / "it", "item") == std::map<std::int64_t, std::string>{ { 100, "Spada" }, { 101, "Root101" }, { 102, "K102" } });
+    CHECK(result.out.find("no name in it/item_names_orig.txt") != std::string::npos);
+
+    // check --countries reads the same files; update --country writes into them.
+    REQUIRE(Cli(dir.Path(), { "check", "all", "--in", Utf8(dir.Path()) }).exitCode == 0);
+    REQUIRE(Cli(dir.Path(), { "update", "UPDATE item SET locale_name = 'Scudo' WHERE locale_name = 'Root101'", "--country", "it", "--in", Utf8(dir.Path()), "--no-backup" })
+                .exitCode == 0);
+    CHECK(eterproto::ReadFile(dir.Path() / "it" / "item_names_orig.txt")->find("101\tScudo") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(dir.Path() / "it" / "item_names.txt"));
+}

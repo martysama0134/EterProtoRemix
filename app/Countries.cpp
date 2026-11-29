@@ -48,7 +48,7 @@ bool HoldsFiles(const std::filesystem::path& folder, std::span<const Proto* cons
     std::error_code ec;
     return std::any_of(protos.begin(), protos.end(), [&](const Proto* proto) {
         if (files == CountryFiles::Names)
-            return std::filesystem::is_regular_file(folder / PathFromUtf8(proto->namesFile), ec);
+            return std::filesystem::is_regular_file(folder / PathFromUtf8(proto->CountryNames()), ec);
         return proto->binary && std::filesystem::is_regular_file(folder / PathFromUtf8(proto->binary->file), ec);
     });
 }
@@ -104,7 +104,7 @@ AddedCountry AddCountry(const std::filesystem::path& dir, std::string_view folde
         throw CountryError("cannot create " + PathToUtf8(country) + ": " + ec.message());
     for (const auto* const proto : protos)
     {
-        const auto file = country / PathFromUtf8(proto->namesFile);
+        const auto file = country / PathFromUtf8(proto->CountryNames());
         if (std::filesystem::exists(file, ec))
             continue;
         if (!WriteFile(file, RenderNames(*proto, {})))
@@ -113,6 +113,12 @@ AddedCountry AddCountry(const std::filesystem::path& dir, std::string_view folde
     }
     added.listed = AddWorkspaceCountry(dir / L"eterproto.json", added.folder);
     return added;
+}
+
+void ApplyCountryNames(Schema& schema, const AppConfig& config)
+{
+    for (const auto& [proto, file] : config.countryNames)
+        schema.SetCountryNames(proto, file);
 }
 
 CountryMode ResolveCountryMode(const Options& options, const AppConfig& config, const std::filesystem::path& dir,
@@ -176,8 +182,7 @@ std::vector<std::string> GuiCountries(const AppConfig& config, const std::filesy
 
 NameLayers LoadNameLayers(const Proto& proto, const std::filesystem::path& dir, const std::string& country)
 {
-    const auto names = PathFromUtf8(proto.namesFile);
-    return { LoadNames(dir / PathFromUtf8(country) / names), LoadNames(dir / names) };
+    return { LoadNames(dir / PathFromUtf8(country) / PathFromUtf8(proto.CountryNames())), LoadNames(dir / PathFromUtf8(proto.namesFile)) };
 }
 
 FallbackCount ApplyNameLayers(const Proto& proto, std::vector<Row>& rows, const NameLayers& layers)

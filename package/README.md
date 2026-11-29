@@ -267,6 +267,10 @@ myproto/
   `germany`, `cn` / `newcibn` / `ugo`, `en` / `english` / `common`, `hk` / `hongkong`, `kr` / `korea`... The main
   languages are `ae br cn cz de en es fr gr hu it pl pt ro tr`; `bg ca dk hk hr jp kr mx nl ru sg th tw us vn` are
   known too. Codes follow Metin2 (country codes: `cz`, `dk`, `gr`, `ae`), not ISO 639.
+- `"country_names": {"item": "item_names_orig.txt", "mob": "mob_names_orig.txt"}` in `eterproto.json`: the names file
+  each country folder holds, when it is not `item_names.txt` (servers that keep only the translated lines there and
+  append them to the root names before dumping). Every command and the GUI read and write that file; the root names
+  stay the fallback. A profile can set it per proto too (`"country_names"` next to `"names"`).
 - `"countries_base": "de"` names the default language (`en` when not set): the default of `unpack --countries
   --names-base` and the first country in the GUI list.
 - Each country's names use its code page (`ru` 1251, `tr` 1254, `cn` 936, ...); other folder names use `"codepage"`. Packing

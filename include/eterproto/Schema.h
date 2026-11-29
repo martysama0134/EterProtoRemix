@@ -147,6 +147,14 @@ public:
         return nullptr;
     }
 
+    // A workspace's "country_names" (eterproto.json) over the profile's; empty keeps the profile's.
+    void SetCountryNames(std::string_view proto, std::string file)
+    {
+        for (auto& candidate : protos_)
+            if (candidate.name == proto && !file.empty())
+                candidate.countryNamesFile = std::move(file);
+    }
+
     const Proto& GetProto(std::string_view name) const
     {
         const auto* const proto = FindProto(name);
@@ -666,11 +674,12 @@ private:
     Proto LoadProto(const std::string& name, const Json& json, const std::string& path)
     {
         detail::ExpectObject(json, path);
-        detail::CheckKeys(json, path, { "txt", "names", "sql", "key", "binary", "server", "style", "columns", "rules" });
+        detail::CheckKeys(json, path, { "txt", "names", "country_names", "sql", "key", "binary", "server", "style", "columns", "rules" });
         Proto proto;
         proto.name = name;
         proto.txtFile = detail::OptionalString(json, "txt", path, name + "_proto.txt");
         proto.namesFile = detail::OptionalString(json, "names", path, name + "_names.txt");
+        proto.countryNamesFile = detail::OptionalString(json, "country_names", path, std::string());
         proto.sqlTable = detail::OptionalString(json, "sql", path, name + "_proto");
         const auto style = LoadStyle(json.Find("style"), detail::JoinPath(path, "style"));
 

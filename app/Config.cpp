@@ -137,7 +137,8 @@ unsigned CodepageForCountry(std::string_view country)
 
 namespace {
 
-constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries", "countries_out", "countries_base" };
+constexpr std::initializer_list<std::string_view> kTopKeys = { "schema", "sql", "codepage", "write", "countries", "countries_out", "countries_base",
+    "country_names" };
 
 CountriesSetting ParseCountries(const Json& countries)
 {
@@ -250,9 +251,33 @@ AppConfig FromDocument(const Json& document, const std::filesystem::path& schema
         for (auto& c : name)
             if (c >= 'A' && c <= 'Z')
                 c = static_cast<char>(c - 'A' + 'a');
-        if (name.empty() || name == "." || name == ".." || name.find_first_of("/\:") != std::string::npos)
+        if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
             Fail("\"countries_base\" must be a country folder name (\"de\", \"germany\"): the default language");
         config.countriesBase = std::move(name);
+    }
+    if (const auto* const names = document.Find("country_names"); names && !names->IsNull())
+    {
+        const auto bad = [] {
+            Fail("\"country_names\" must name, per proto, the names file in each country folder: "
+                 "{\"item\": \"item_names_orig.txt\", \"mob\": \"mob_names_orig.txt\"}");
+        };
+        if (!names->IsObject())
+            bad();
+        for (const auto& [proto, value] : names->Members())
+        {
+            if (!proto.empty() && (proto.front() == '_' || proto.front() == '$'))
+                continue;
+            if (!value.IsString())
+                bad();
+            auto file = value.String();
+            // "{cc}/item_names_orig.txt" says the same: the file is in the country folder.
+            for (const auto* const prefix : { "{cc}/", "{cc}\\" })
+                if (file.starts_with(prefix))
+                    file.erase(0, std::char_traits<char>::length(prefix));
+            if (file.empty() || file == "." || file == ".." || file.find_first_of("/\\:") != std::string::npos)
+                bad();
+            config.countryNames[proto] = std::move(file);
+        }
     }
     if (const auto* const out = document.Find("countries_out"); out && !out->IsNull())
     {

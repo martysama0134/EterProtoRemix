@@ -635,6 +635,7 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         const auto workspace = app::ResolveWorkspace(dir, dir, std::nullopt, std::nullopt);
         app::LoadedProfile profile;
         auto schema = std::make_unique<Schema>(app::LoadProfileSchema(workspace.ref, workspace.search, &profile));
+        app::ApplyCountryNames(*schema, workspace.config);
         std::error_code ignored;
         std::vector<const Proto*> protos;
         for (const auto& proto : schema->Protos())
@@ -933,7 +934,7 @@ void App::ApplyNames(const std::filesystem::path& path, const std::string& proto
     const auto count = tab->source->ReplaceNames(path, country);
     selectTab_ = static_cast<std::size_t>(tab - tabs_.data());
     saveMessage_ = std::to_string(count) + " names from " + PathToUtf8(path.filename())
-        + (country ? " into " + code + "; Save writes them into " + code + "/" + tab->proto->namesFile + " of this folder"
+        + (country ? " into " + code + "; Save writes them into " + code + "/" + tab->proto->CountryNames() + " of this folder"
                    : "; Save writes them to the names file of " + PathToUtf8(tab->source->TextFile().filename()));
 }
 
@@ -1512,6 +1513,8 @@ void App::ImportLocales(const std::filesystem::path& clientDir)
         schema = std::make_shared<Schema>(app::LoadProfileSchema(workspace.ref, workspace.search, &profile));
         profileSearch = workspace.search;
     }
+    // The country names files are written the way the destination names them.
+    app::ApplyCountryNames(*schema, app::ResolveWorkspace(*dest, *dest, std::nullopt, std::nullopt).config);
     std::vector<const Proto*> protos;
     for (const auto& proto : schema->Protos())
         if (proto.binary)
@@ -2642,7 +2645,7 @@ void App::DrawAddLanguage()
     const auto* const locale = addPick_.empty() ? nullptr : app::FindLocale(addPick_);
     std::string names;
     for (const auto& tab : tabs_)
-        names += (names.empty() ? "" : " and ") + addPick_ + "\\" + tab.proto->namesFile;
+        names += (names.empty() ? "" : " and ") + addPick_ + "\\" + tab.proto->CountryNames();
     if (addPick_.empty())
         ImGui::TextDisabled("Pick a language.");
     else

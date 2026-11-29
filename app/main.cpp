@@ -218,7 +218,7 @@ int RunUpdate(const eterproto::Schema& schema, const Options& options, const ete
         throw UsageError("no folder " + eterproto::PathToUtf8(options.in / eterproto::app::PathFromUtf8(country)));
     auto source = country.empty() ? eterproto::app::TextSource::Open(*proto, options.in)
                                   : eterproto::app::TextSource::Open(*proto, options.in,
-                                        { options.in / eterproto::app::PathFromUtf8(country) / eterproto::app::PathFromUtf8(proto->namesFile),
+                                        { options.in / eterproto::app::PathFromUtf8(country) / eterproto::app::PathFromUtf8(proto->CountryNames()),
                                           options.in / eterproto::app::PathFromUtf8(proto->namesFile) });
     const auto file = eterproto::PathToUtf8(std::filesystem::path(proto->txtFile));
     auto errors = false;
@@ -831,7 +831,8 @@ int wmain(int argc, wchar_t** argv)
         if (options.command == Command::Profiles)
             return RunProfiles(options, search, ref, info);
 
-        const auto schema = eterproto::app::LoadProfileSchema(ref, search, &profile);
+        auto schema = eterproto::app::LoadProfileSchema(ref, search, &profile);
+        eterproto::app::ApplyCountryNames(schema, config);
         info.profile = &profile;
         if (info.defaulted && !options.json)
             std::cerr << "using built-in profile " << profile.id.name

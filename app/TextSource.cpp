@@ -182,7 +182,7 @@ TextSource TextSource::Open(const Proto& proto, const std::filesystem::path& dir
         {
             auto& names = source.countries_.emplace_back();
             names.code = code;
-            names.path = dir / PathFromUtf8(code) / PathFromUtf8(proto.namesFile);
+            names.path = dir / PathFromUtf8(code) / PathFromUtf8(proto.CountryNames());
             std::error_code ec;
             if (std::filesystem::exists(names.path, ec))
             {

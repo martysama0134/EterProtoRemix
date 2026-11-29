@@ -113,6 +113,7 @@
       "type": "object", "additionalProperties": false, "patternProperties": { "^[$_]": {} },
       "properties": {
         "txt": { "type": "string" }, "names": { "type": "string" }, "sql": { "type": "string" }, "key": { "type": "string" },
+        "country_names": { "type": "string", "description": "the names file inside a country folder (default: names)" },
         "binary": { "type": "object", "description": "keys as in binary; only the ones that change" },
         "server": { "type": ["string", "null"] }, "style": { "$ref": "#/definitions/style" },
         "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/column" } },
@@ -125,6 +126,7 @@
       "properties": {
         "txt": { "type": "string" },
         "names": { "type": "string" },
+        "country_names": { "type": "string", "description": "the names file inside a country folder (default: names)" },
         "sql": { "type": "string" },
         "key": { "type": "string" },
         "binary": { "$ref": "#/definitions/binary" },

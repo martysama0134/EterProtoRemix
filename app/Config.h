@@ -64,6 +64,8 @@ struct AppConfig
     std::optional<std::filesystem::path> countriesOut;
     // "countries_base": the default language (its names are the root names); en when absent.
     std::string countriesBase;
+    // "country_names": proto -> the names file inside a country folder ("item_names_orig.txt"); absent: the profile's.
+    std::map<std::string, std::string> countryNames;
     const std::string& CountriesBase() const { static const std::string en = "en"; return countriesBase.empty() ? en : countriesBase; }
     std::vector<std::filesystem::path> sources;                         // files read, highest priority first
 };

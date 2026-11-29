@@ -151,6 +151,9 @@ struct Proto
     std::string name;
     std::string txtFile;
     std::string namesFile;
+    // The names file inside a country folder (de/item_names.txt); empty: namesFile. Servers that keep only the
+    // translated lines there often name it otherwise (item_names_orig.txt).
+    std::string countryNamesFile;
     std::string sqlTable;
     std::optional<BinarySpec> binary;
     const Layout* server = nullptr;
@@ -159,6 +162,8 @@ struct Proto
     std::size_t key = kNoColumn;
     std::size_t locale = kNoColumn;
     std::size_t localeFallback = kNoColumn;
+
+    const std::string& CountryNames() const noexcept { return countryNamesFile.empty() ? namesFile : countryNamesFile; }
 
     std::size_t Find(std::string_view field) const
     {

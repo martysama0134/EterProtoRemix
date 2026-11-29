@@ -5,6 +5,7 @@
 
 #include <eterproto/Model.h>
 #include <eterproto/NamesFile.h>
+#include <eterproto/Schema.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -54,6 +55,9 @@ struct AddedCountry
     bool listed = false;                         // appended to the "countries" list
 };
 AddedCountry AddCountry(const std::filesystem::path& dir, std::string_view folder, std::span<const Proto* const> protos);
+
+// "country_names" of eterproto.json onto the profile's protos: the names file each country folder holds.
+void ApplyCountryNames(Schema& schema, const AppConfig& config);
 
 struct CountryMode
 {

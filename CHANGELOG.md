@@ -41,6 +41,10 @@
   now opens a draft row with the first free vnum after the current row: it stays last, marked `*`, while you fill it
   in, and the check mark adds it in vnum order (the cross drops it); meanwhile new row, delete and reload wait. The
   bar's delete asks first (Ctrl+Delete still deletes at once).
+- **`"country_names"`** in `eterproto.json` (or per proto in a profile): the names file each country folder holds
+  when it is not `item_names.txt`, e.g. `{"item": "item_names_orig.txt", "mob": "mob_names_orig.txt"}` for servers
+  that keep only the translated lines there. Pack, unpack, check, update and the GUI read and write that file.
+- **`"countries_base"`** now refuses a backslash as it says it does.
 - **GUI: Open folder on a client** is no longer an error: a folder with packed item_proto / mob_proto and no txt opens
   them, and a client's locale folder (or the pack folder with one) shows its countries with their flags and offers
   Unpack client locales for it, or to open one country's packed files.
