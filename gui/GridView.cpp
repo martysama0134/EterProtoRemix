@@ -597,15 +597,16 @@ void DrawRowBar(App& app, ProtoTab& tab)
     const auto draft = tab.draft != kNoColumn && tab.draft < table.Size() && !table.Deleted(tab.draft);
     const auto current = tab.current < table.Size() && !table.Deleted(tab.current);
     const auto anySelected = current || std::any_of(tab.selected.begin(), tab.selected.end(), [](char s) { return s != 0; });
-    if (BarButton("##new", BarIcon::Plus, keyed, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
+    // While a new row is open only its check mark and cross work: add it or drop it first.
+    if (BarButton("##new", BarIcon::Plus, keyed && !draft, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
         app.Guard([&] { app.NewRow(tab); });
-    if (BarButton("##delete", BarIcon::Minus, anySelected, "Delete the selected rows (Ctrl+Delete)"))
+    if (BarButton("##delete", BarIcon::Minus, anySelected && !draft, "Delete the selected rows (Ctrl+Delete)"))
         app.Guard([&] { app.DeleteRows(tab); });
     if (BarButton("##post", BarIcon::Check, draft, "Add the new row: it takes its place in vnum order"))
         app.Guard([&] { app.CommitDraft(tab); });
     if (BarButton("##cancel", BarIcon::Cross, draft, "Drop the new row"))
         app.Guard([&] { app.CancelDraft(tab); });
-    if (BarButton("##reload", BarIcon::Reload, true, "Reload the files from disk (asks about unsaved edits first)"))
+    if (BarButton("##reload", BarIcon::Reload, !draft, "Reload the files from disk (asks about unsaved edits first)"))
         app.Guard([&] { app.ReloadFiles(); });
     ImGui::AlignTextToFramePadding();
     // A button may have just added or dropped the draft.

@@ -1538,8 +1538,13 @@ void App::NewRow(ProtoTab& tab)
     const auto& proto = *tab.proto;
     if (proto.key == kNoColumn)
         return;
-    CommitDraft(tab);
     auto& table = tab.Table();
+    if (tab.draft != kNoColumn && tab.draft < table.Size() && !table.Deleted(tab.draft))
+    {
+        JumpTo(tab, tab.draft);
+        saveMessage_ = "finish the new row first: the check mark under the grid adds it, the cross drops it";
+        return;
+    }
     const auto taken = app::TakenKeys(table);
     // The first free vnum after the current row, else after the last one.
     std::int64_t from = 0;
