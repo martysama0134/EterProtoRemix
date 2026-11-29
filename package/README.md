@@ -148,7 +148,10 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   only those rows. A country field you edit gets its own name; "Use fallback" drops it again. A folder opens on the
   default language when it has a folder of its own (else on `(root)`, marked with that language's flag); then on the
   country you picked last. **All** next to the Country list (or View > All countries) shows every country as a
-  column, its flag in the header. Tools > Add language... (also at the bottom of the
+  column right after the root LOCALE_NAME, its flag in the header. A vnum with no name of its own shows, in grey,
+  the name a pack would write: the root name, else the Korean NAME (read as Korean, not in LOCALE_NAME's code page).
+  **KR** at the end of the filter line shows or hides the Korean name column, called NAME in the grid on both protos
+  (the item txt calls it ITEM_NAME(K); `NAME` works in conditions). Tools > Add language... (also at the bottom of the
   Country list) creates a country: pick a main language (the others are under More languages, search by code,
   language or full name) or type a folder name of your own; its names files start with just the header, so every
   name falls back to the root names until translated, and it is added to `"countries"` when that is a list. Save writes the txt and every changed names file. Tools > Pack all countries packs

@@ -228,6 +228,13 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Only rows whose shown country name comes from the root names or the Korean name.");
     }
+    ImGui::SameLine();
+    auto korean = app.KoreanShown();
+    if (ImGui::Checkbox("KR", &korean))
+        app.ShowKorean(korean);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Show the Korean NAME column (ITEM_NAME(K) in the item txt).\n"
+                          "A vnum with no name of its own shows that Korean name in grey under LOCALE_NAME: a pack writes it there.");
     if (changed)
         tab.filterDirty = true;
 
@@ -1074,6 +1081,9 @@ void DrawGrid(App& app, ProtoTab& tab)
                 }
                 else
                     ImGui::TextUnformatted(text.c_str());
+                if (!editing && fallback && !unknown && !hasIssue && ImGui::IsItemHovered())
+                    ImGui::SetTooltip(column < tab.proto->columns.size() ? "No name of its own: the Korean NAME, which a pack writes here"
+                                                                         : "No name of its own in this country: the root name, else the Korean NAME");
                 if (!editing && (unknown || hasIssue) && ImGui::IsItemHovered())
                 {
                     std::string tip = hasIssue ? issue->second : std::string();

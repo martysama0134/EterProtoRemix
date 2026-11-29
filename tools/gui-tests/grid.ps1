@@ -27,48 +27,48 @@ $ws = Join-Path $work 'ws'
 New-Item -ItemType Directory -Force $ws | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws
 
-# Item rows: vnum 10 at y 178, 11 at 198, 12 at 218, 13 at 238, 14 at 258. Columns: locale_name 290, ITEM_TYPE 390
-# (its arrow at 452), ANTI_FLAG 700 (arrow at 838; ANTI_FEMALE in its list at 653 277), GOLD 1170.
+# Item rows: vnum 10 at y 178, 11 at 198, 12 at 218, 13 at 238, 14 at 258. Columns: locale_name 268, ITEM_TYPE 368
+# (its arrow at 430), ANTI_FLAG 678 (arrow at 816; ANTI_FEMALE in its list at 631 277), GOLD 1148.
 Run-Steps 'grid' $ws @'
 frames 20
-move 390 178
+move 368 178
 frames 3
-click 390 178
+click 368 178
 frames 5
-move 452 178
+move 430 178
 frames 3
-click 452 178
+click 430 178
 frames 10
 type ARMOR
 frames 3
 shot {WORK}\1-enum-list.png
 key enter
 frames 5
-move 290 198
+move 268 198
 frames 3
-dclick 290 198
+dclick 268 198
 frames 5
 type Spada+1
 key enter
 frames 5
-move 700 218
+move 678 218
 frames 3
-click 700 218
+click 678 218
 frames 5
-move 838 218
+move 816 218
 frames 3
-click 838 218
+click 816 218
 frames 10
-move 653 277
+move 631 277
 frames 3
-click 653 277
+click 631 277
 frames 5
 shot {WORK}\2-flags-list.png
 key escape
 frames 5
-move 1170 238
+move 1148 238
 frames 3
-click 1170 238
+click 1148 238
 frames 5
 type 777
 key tab
@@ -76,9 +76,9 @@ frames 5
 type 888
 key enter
 frames 5
-move 390 258
+move 368 258
 frames 3
-dclick 390 258
+dclick 368 258
 frames 5
 type FOO
 key enter
@@ -120,7 +120,7 @@ Expect 'row count' $rows.Count $before.Count
 if (-not (Select-String -Path (Join-Path $ws 'item_names.txt') -Pattern "^11`tSpada\+1$" -Quiet)) { throw 'item_names.txt has no "11<tab>Spada+1"' }
 
 # Where built with the builder (Filter at 1083 93: column 205 119, its "..." values 718 119; the grid filters live,
-# Filter again closes it): ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (510 138) > Filter >
+# Filter again closes it): ITEM_TYPE = ITEM_ARMOR, whose first row is 9001 ARMOR_BODY. A right-click on its SUB_TYPE (488 138) > Filter >
 # "SUB_TYPE != ARMOR_BODY" adds to it: the first row is then 9600, deleted and saved.
 $ws2 = Join-Path $work 'ws2'
 New-Item -ItemType Directory -Force $ws2 | Out-Null
@@ -150,16 +150,16 @@ move 1083 93
 frames 3
 click 1083 93
 frames 20
-move 510 138
+move 488 138
 frames 3
-rclick 510 138
+rclick 488 138
 frames 10
-move 570 154
+move 548 154
 frames 15
-move 808 174
+move 786 174
 frames 5
 shot {WORK}\7-cell-filter.png
-click 808 174
+click 786 174
 frames 20
 shot {WORK}\8-filtered.png
 move 60 138
@@ -342,7 +342,7 @@ if ($refine['409'] -ne '0') { throw 'item 409 (+9) should not refine' }
 if ($refine['10'] -ne '11') { throw 'the original item 10 should still refine into 11' }
 
 # Copy and paste (the run has its own clipboard) and the row bar under the grid (+ 22, check mark 84, at y 815):
-# "777<TAB>888" pasted on item 12's GOLD fills GOLD and SHOP_BUY_PRICE; Ctrl+C on items 10-11 and Ctrl+V pastes them
+# "777<TAB>888" pasted on item 12's GOLD (1148 218) fills GOLD and SHOP_BUY_PRICE; Ctrl+C on items 10-11 and Ctrl+V pastes them
 # as new rows at 400-401 (their vnums are taken; by tens) with the refine link between them; Insert opens a draft row
 # after the current one (402), typed into and added with the check mark; everything saved in vnum order.
 $ws6 = Join-Path $work 'ws6'
@@ -350,9 +350,9 @@ New-Item -ItemType Directory -Force $ws6 | Out-Null
 Copy-Item (Join-Path $golden '*.txt') $ws6
 Run-Steps 'clipboard' $ws6 @'
 frames 20
-move 1170 218
+move 1148 218
 frames 3
-click 1170 218
+click 1148 218
 frames 5
 clip 777\t888
 key ctrl+v

@@ -514,6 +514,9 @@ std::string App::Display(const ProtoTab& tab, std::size_t row, std::size_t colum
         return app::DecodeToUtf8(text, from == app::NameFrom::Korean ? codepages_.text : codepages_.locale);
     }
     const auto& c = tab.proto->columns[column];
+    // A root name that is the Korean NAME (no line in the names file) reads as Korean, not as LOCALE_NAME's code page.
+    if (column == tab.proto->locale && IsFallback(tab, row, column))
+        return app::DecodeToUtf8(tab.source->Fallback(row, 0).first, codepages_.text);
     if (c.kind == Kind::Text || c.kind == Kind::LocaleName)
         return app::DecodeToUtf8(table.At(row)[column].text, codepages_.For(c.kind));
     return table.FormatCell(row, column);
@@ -528,6 +531,9 @@ const Column& App::ColumnOf(const ProtoTab& tab, std::size_t column) const
 std::string App::ColumnName(const ProtoTab& tab, std::size_t column) const
 {
     const auto& proto = *tab.proto;
+    // The Korean name is NAME on both protos in the grid (the item txt calls it ITEM_NAME(K); NAME works in conditions).
+    if (column == proto.localeFallback && column < proto.columns.size() && proto.columns[column].field == "name")
+        return "NAME";
     if (column < proto.columns.size())
         return proto.columns[column].Name();
     return proto.columns[proto.locale].Name() + " " + tab.source->Countries()[column - proto.columns.size()];
@@ -535,7 +541,10 @@ std::string App::ColumnName(const ProtoTab& tab, std::size_t column) const
 
 bool App::IsFallback(const ProtoTab& tab, std::size_t row, std::size_t column) const
 {
-    return column >= tab.proto->columns.size() && tab.Table().At(row)[column].extra == 0;
+    if (column >= tab.proto->columns.size())
+        return tab.Table().At(row)[column].extra == 0;
+    // The root names: a vnum without a line there gets the Korean NAME (what a pack writes); it is no name of its own.
+    return column == tab.proto->locale && tab.proto->localeFallback != kNoColumn && tab.source->Fallback(row, 0).second == app::NameFrom::Korean;
 }
 
 unsigned App::CodepageOf(const ProtoTab& tab, std::size_t column) const
@@ -555,13 +564,21 @@ std::optional<std::string> App::EncodeCell(const ProtoTab& tab, std::size_t colu
 std::vector<std::size_t> App::ShownColumns(const ProtoTab& tab) const
 {
     auto columns = DisplayColumns(*tab.proto);
+    const auto& proto = *tab.proto;
+    if (!settings_.showKorean && proto.localeFallback != kNoColumn && proto.localeFallback != proto.key && proto.locale != kNoColumn)
+        columns.erase(std::remove(columns.begin(), columns.end(), proto.localeFallback), columns.end());
     const auto count = tab.source->Countries().size();
     if (count == 0)
         return columns;
     if (allCountries_)
     {
+        // Every country right after the root names, where LOCALE_NAME is.
+        auto at = std::find(columns.begin(), columns.end(), proto.locale);
+        at = at == columns.end() ? columns.end() : at + 1;
+        std::vector<std::size_t> countries;
         for (std::size_t i = 0; i < count; ++i)
-            columns.push_back(tab.source->CountryColumn(i));
+            countries.push_back(tab.source->CountryColumn(i));
+        columns.insert(at, countries.begin(), countries.end());
         return columns;
     }
     if (picked_ >= 0 && static_cast<std::size_t>(picked_) < count)
@@ -584,6 +601,13 @@ void App::PickCountry(int index)
 {
     picked_ = index >= 0 && static_cast<std::size_t>(index) < countries_.size() ? index : -1;
     settings_.recentCountries[PathToUtf8(folder_)] = picked_ < 0 ? std::string() : countries_[static_cast<std::size_t>(picked_)];
+    settings_.Save();
+    ApplyColumns();
+}
+
+void App::ShowKorean(bool show)
+{
+    settings_.showKorean = show;
     settings_.Save();
     ApplyColumns();
 }

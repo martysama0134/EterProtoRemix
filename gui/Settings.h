@@ -17,6 +17,7 @@ struct Settings
     int width = 1400;
     int height = 860;
     bool maximized = false;
+    bool showKorean = true;   // the Korean NAME column in the grid
     bool editPanel = false;             // the row editor on the right; cells are edited in the grid either way
     std::string theme = "dark";         // Theme::id
 

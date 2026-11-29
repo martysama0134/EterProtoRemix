@@ -54,6 +54,10 @@
 - **GUI: country mode opens on the default language** when it has a folder (else `(root)`, marked with its flag in
   the Country list and the LOCALE_NAME header); **All** next to the Country list switches the all-countries columns.
 - **GUI: undo and redo** buttons on the bar under the grid.
+- **GUI: All puts the country columns right after LOCALE_NAME**, not at the end of the grid.
+- **GUI: a missing root name shows the Korean NAME readable and in grey** (it is what a pack writes), instead of its
+  bytes read in LOCALE_NAME's code page; hovering says so. **KR** on the filter line shows or hides the Korean name
+  column, now headed NAME on items too.
 - **GUI: the scrollbar shows at a glance** in every theme: light grey at rest, brighter under the mouse, the accent
   while dragged.
 - **GUI: Ctrl+C / Ctrl+V on the grid** as tab-separated text: whole rows (pasted as new rows, moved to the nearest
