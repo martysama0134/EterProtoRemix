@@ -18,11 +18,15 @@ Windows. The manual is [package/README.md](package/README.md), the changes are i
 | | |
 |---|---|
 | ![Start screen](.github/previews/01-start.webp) | ![Condition builder for the Where line](.github/previews/03-filter-builder.webp) |
-| Start screen | Filter: the condition builder |
+| Start screen | Filter: the condition builder, live |
 | ![Sort panel](.github/previews/04-sort.webp) | ![Mass update with preview](.github/previews/05-mass-update.webp) |
 | Sort by several columns | Mass update with a preview |
-| ![mob_proto with a Where condition and the edit panel](.github/previews/06-mob-edit-panel.webp) | |
-| mob_proto: Where line and edit panel | |
+| ![mob_proto with a Where condition and the edit panel](.github/previews/06-mob-edit-panel.webp) | ![Country list with flags, languages and translated names](.github/previews/07-countries.webp) |
+| mob_proto: Where line and edit panel | Countries: flags, code pages, translated names |
+| ![Every country as a column](.github/previews/08-all-countries.webp) | ![Add language dialog](.github/previews/09-add-language.webp) |
+| All countries side by side | Add a language |
+| ![Duplicate rows onto the nearest free vnums](.github/previews/10-duplicate.webp) | |
+| Duplicate rows: the nearest free vnums, refine chain kept | |
 
 ## Build
 
