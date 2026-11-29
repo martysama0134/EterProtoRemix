@@ -54,7 +54,8 @@
 - **GUI: country mode opens on the default language** when it has a folder (else `(root)`, marked with its flag in
   the Country list and the LOCALE_NAME header); **All** next to the Country list switches the all-countries columns.
 - **GUI: undo and redo** buttons on the bar under the grid.
-- **GUI: All puts the country columns right after LOCALE_NAME**, not at the end of the grid.
+- **GUI: All puts the country columns right after LOCALE_NAME**, not at the end of the grid; without a root names
+  file the root column, which would only repeat NAME, is left out. In country mode it is headed `locale_name (root)`.
 - **GUI: a missing root name shows the Korean NAME readable and in grey** (it is what a pack writes), instead of its
   bytes read in LOCALE_NAME's code page; hovering says so. **KR** on the filter line reads NAME as Korean (949);
   untick it when a server keeps other text there and NAME uses LOCALE_NAME's code page. The column is headed NAME on

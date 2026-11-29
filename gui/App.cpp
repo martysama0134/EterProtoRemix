@@ -534,6 +534,9 @@ std::string App::ColumnName(const ProtoTab& tab, std::size_t column) const
     // The Korean name is NAME on both protos in the grid (the item txt calls it ITEM_NAME(K); NAME works in conditions).
     if (column == proto.localeFallback && column < proto.columns.size() && proto.columns[column].field == "name")
         return "NAME";
+    // In country mode the root LOCALE_NAME says so: the country columns are LOCALE_NAME too.
+    if (column == proto.locale && !tab.source->Countries().empty())
+        return proto.columns[column].Name() + " (root)";
     if (column < proto.columns.size())
         return proto.columns[column].Name();
     return proto.columns[proto.locale].Name() + " " + tab.source->Countries()[column - proto.columns.size()];
@@ -576,7 +579,10 @@ std::vector<std::size_t> App::ShownColumns(const ProtoTab& tab) const
         std::vector<std::size_t> countries;
         for (std::size_t i = 0; i < count; ++i)
             countries.push_back(tab.source->CountryColumn(i));
-        columns.insert(at, countries.begin(), countries.end());
+        at = columns.insert(at, countries.begin(), countries.end());
+        // Without a root names file the root column would only repeat NAME: the countries take its place.
+        if (!tab.source->HasRootNames())
+            columns.erase(std::remove(columns.begin(), columns.end(), proto.locale), columns.end());
         return columns;
     }
     if (picked_ >= 0 && static_cast<std::size_t>(picked_) < count)
