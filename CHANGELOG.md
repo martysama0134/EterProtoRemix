@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.0
 
 - **Sample custom profile:** `samples\custom-profile\` (in the zip and the setup) is a workspace whose
   `eterproto.json` uses a profile that extends r156 with one more mob column and client field (mob record 257 bytes)
