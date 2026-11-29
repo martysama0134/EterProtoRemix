@@ -2880,7 +2880,9 @@ void App::Frame()
                     RefreshView(tab);
                 const auto panelWidth = EditPanelShown() ? ImGui::GetFontSize() * 30 + ImGui::GetStyle().ItemSpacing.x : 0.0f;
                 // The grid moves its current cell itself: ImGui's keyboard navigation would fight it.
-                ImGui::BeginChild("grid", { -panelWidth, -statusHeight }, ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs);
+                // Only the table scrolls: the filter bar and the row bar stay put.
+                ImGui::BeginChild("grid", { -panelWidth, -statusHeight }, ImGuiChildFlags_None,
+                    ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
                 DrawGrid(*this, tab);
                 ImGui::EndChild();
                 if (EditPanelShown())

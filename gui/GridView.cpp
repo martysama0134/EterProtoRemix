@@ -614,7 +614,6 @@ void DrawRowBar(App& app, ProtoTab& tab)
         ImGui::TextDisabled("* new row %lld: fill it in, then the check mark adds it", static_cast<long long>(table.At(tab.draft)[tab.proto->key].number));
     else
         ImGui::TextDisabled("Ctrl+C / Ctrl+V copy and paste rows as tab-separated text");
-    ImGui::NewLine();
 }
 
 // Keys on the grid when no field has the keyboard: arrows move the current cell, Enter or F2 edits it, typing replaces it.
