@@ -2,11 +2,13 @@
 
 #include "EditPanel.h"
 #include "Flags.h"
+#include "CellEdit.h"
 #include "Fonts.h"
 #include "GridView.h"
 #include "IssuesPanel.h"
 #include "Theme.h"
 
+#include "ClipboardTsv.h"
 #include "Config.h"
 #include "DuplicateRows.h"
 #include "Locales.h"
@@ -1021,6 +1023,17 @@ void App::RefreshView(ProtoTab& tab)
         tab.view.clear();
     }
     SortView(*this, tab);
+    // The draft row stays last, whatever the sort and the filter, until it is added.
+    if (tab.draft != kNoColumn)
+    {
+        if (tab.draft >= table.Size() || table.Deleted(tab.draft) || !table.Added(tab.draft))
+            tab.draft = kNoColumn;
+        else
+        {
+            tab.view.erase(std::remove(tab.view.begin(), tab.view.end(), tab.draft), tab.view.end());
+            tab.view.push_back(tab.draft);
+        }
+    }
 }
 
 std::size_t App::DirtyCount(ProtoTab& tab)
@@ -1525,14 +1538,190 @@ void App::NewRow(ProtoTab& tab)
     const auto& proto = *tab.proto;
     if (proto.key == kNoColumn)
         return;
+    CommitDraft(tab);
     auto& table = tab.Table();
-    std::int64_t key = 0;
-    for (std::size_t row = 0; row < table.Size(); ++row)
-        if (!table.Deleted(row))
-            key = std::max(key, table.At(row)[proto.key].number + table.At(row)[proto.key].extra);
+    const auto taken = app::TakenKeys(table);
+    // The first free vnum after the current row, else after the last one.
+    std::int64_t from = 0;
+    if (tab.current < table.Size() && !table.Deleted(tab.current))
+        from = table.At(tab.current)[proto.key].number;
+    else
+        for (const auto& span : taken)
+            from = std::max(from, span.last);
+    auto key = app::NextFreeKey(taken, from);
+    if (!key)
+        key = app::NextFreeKey(taken, 0);
+    if (!key)
+        throw std::runtime_error("no free vnum left");
     auto fresh = proto.MakeRow();
-    fresh[proto.key].number = key + 1;
-    JumpTo(tab, table.Add(std::move(fresh)));
+    fresh[proto.key].number = *key;
+    tab.draft = table.Add(std::move(fresh));
+    RefreshView(tab);
+    JumpTo(tab, tab.draft);
+    saveMessage_ = "new row " + std::to_string(*key) + ": fill it in, then the check mark under the grid adds it (the cross drops it)";
+}
+
+void App::CommitDraft(ProtoTab& tab)
+{
+    if (tab.draft == kNoColumn)
+        return;
+    const auto row = tab.draft;
+    tab.draft = kNoColumn;
+    RefreshView(tab);
+    auto& table = tab.Table();
+    if (row >= table.Size() || table.Deleted(row))
+        return;
+    if (std::find(tab.view.begin(), tab.view.end(), row) != tab.view.end())
+        JumpTo(tab, row);
+    if (tab.proto->key != kNoColumn)
+        saveMessage_ = "added row " + std::to_string(table.At(row)[tab.proto->key].number);
+}
+
+void App::CancelDraft(ProtoTab& tab)
+{
+    if (tab.draft == kNoColumn)
+        return;
+    const auto row = tab.draft;
+    tab.draft = kNoColumn;
+    auto& table = tab.Table();
+    if (row < table.Size() && !table.Deleted(row))
+        table.Delete(row);
+    RefreshView(tab);
+    saveMessage_ = "new row dropped";
+}
+
+void App::ReloadFiles()
+{
+    Request(After::Reload);
+}
+
+void App::CopyGridRows(ProtoTab& tab, const std::vector<std::size_t>& order)
+{
+    const auto& table = tab.Table();
+    std::vector<std::size_t> rows;
+    for (const auto row : tab.view)
+        if (row < tab.selected.size() && tab.selected[row] && !table.Deleted(row))
+            rows.push_back(row);
+    if (rows.empty() && tab.current < table.Size() && !table.Deleted(tab.current))
+        rows.push_back(tab.current);
+    if (rows.empty() || order.empty())
+        return;
+    std::string text;
+    std::vector<std::string> cells;
+    for (const auto row : rows)
+    {
+        cells.clear();
+        for (const auto column : order)
+            cells.push_back(Display(tab, row, column));
+        text += app::TsvClipLine(cells);
+        text += "\r\n";
+    }
+    ImGui::SetClipboardText(text.c_str());
+    saveMessage_ = "copied " + std::to_string(rows.size()) + (rows.size() == 1 ? " row" : " rows") + " (tab-separated; Ctrl+V pastes them as new rows)";
+}
+
+void App::PasteGrid(ProtoTab& tab, const std::vector<std::size_t>& order, std::size_t column)
+{
+    const char* const clip = ImGui::GetClipboardText();
+    if (!clip || !*clip || order.empty())
+        return;
+    auto lines = app::ParseTsvClip(clip);
+    // A header line (the shown columns' names) is skipped.
+    if (!lines.empty() && lines.front().size() == order.size())
+    {
+        auto header = true;
+        for (std::size_t i = 0; i < order.size() && header; ++i)
+            header = lines.front()[i] == ColumnName(tab, order[i]);
+        if (header)
+            lines.erase(lines.begin());
+    }
+    if (lines.empty())
+        return;
+
+    auto& table = tab.Table();
+    const auto& proto = *tab.proto;
+    std::size_t refused = 0;
+    std::string firstRefusal;
+    const auto write = [&](std::size_t row, std::size_t target, const std::string& text) {
+        if (const auto why = WriteCellText(*this, tab, row, target, text); why && refused++ == 0)
+            firstRefusal = ColumnName(tab, target) + ": " + *why;
+    };
+    const auto refusals = [&] {
+        return refused == 0 ? std::string() : "; " + std::to_string(refused) + (refused == 1 ? " cell" : " cells") + " refused (" + firstRefusal + ")";
+    };
+    const auto asRows = order.size() > 1 && std::all_of(lines.begin(), lines.end(), [&](const auto& line) { return line.size() == order.size(); });
+
+    if (asRows)
+    {
+        CommitDraft(tab);
+        std::vector<std::size_t> added;
+        std::string moved;
+        table.Begin();
+        try
+        {
+            for (const auto& line : lines)
+            {
+                const auto row = table.Add(proto.MakeRow());
+                added.push_back(row);
+                for (std::size_t i = 0; i < order.size(); ++i)
+                    write(row, order[i], line[i]);
+            }
+            // Vnums other rows hold: the pasted rows move together to the nearest free ones, like Duplicate rows.
+            if (proto.key != kNoColumn)
+            {
+                const auto taken = app::TakenKeys(table, added);
+                const auto group = app::GroupKeys(table, added);
+                if (app::FirstTaken(taken, group, 0))
+                {
+                    const auto low = std::min_element(group.begin(), group.end(), [](const auto& a, const auto& b) { return a.first < b.first; })->first;
+                    const auto step = proto.Find("refined_vnum") != kNoColumn && low % 10 == 0 ? 10 : 1;
+                    if (const auto shift = app::NearestFreeShift(taken, group, step))
+                    {
+                        app::ShiftKeys(table, added, *shift);
+                        moved = "; their vnums were taken, so they start at " + std::to_string(low + *shift);
+                    }
+                }
+            }
+        }
+        catch (...)
+        {
+            table.Commit();
+            throw;
+        }
+        table.Commit();
+        RefreshView(tab);
+        JumpTo(tab, added.front());
+        for (const auto row : added)
+            if (row < tab.selected.size())
+                tab.selected[row] = 1;
+        saveMessage_ = "pasted " + std::to_string(added.size()) + (added.size() == 1 ? " row" : " rows") + moved + refusals();
+        return;
+    }
+
+    // A block of cells from the current one: right along the shown columns, down along the shown rows.
+    const auto first = std::find(tab.view.begin(), tab.view.end(), tab.current);
+    const auto left = std::find(order.begin(), order.end(), column);
+    if (first == tab.view.end() || left == order.end())
+        return;
+    const auto rows = std::vector<std::size_t>(first, tab.view.end());
+    std::size_t cells = 0;
+    table.Begin();
+    try
+    {
+        for (std::size_t l = 0; l < lines.size() && l < rows.size(); ++l)
+            for (std::size_t c = 0; c < lines[l].size() && left + static_cast<std::ptrdiff_t>(c) != order.end(); ++c)
+            {
+                write(rows[l], *(left + static_cast<std::ptrdiff_t>(c)), lines[l][c]);
+                ++cells;
+            }
+    }
+    catch (...)
+    {
+        table.Commit();
+        throw;
+    }
+    table.Commit();
+    saveMessage_ = "pasted " + std::to_string(cells) + (cells == 1 ? " cell" : " cells") + refusals();
 }
 
 void App::DuplicateRow(ProtoTab& tab)

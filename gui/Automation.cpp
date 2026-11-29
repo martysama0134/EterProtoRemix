@@ -4,6 +4,7 @@
 //   key ctrl+shift+s     a key with optional ctrl/shift/alt: a-z, 0-9, f1-f12, enter, escape, tab, space,
 //                        backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown
 //   type some text       UTF-8 text typed into the focused field
+//   clip some\ttext      puts text on the clipboard (\t a tab, \n a line break); the run has its own clipboard
 //   click X Y            left click; also dclick (double), rclick (right) and move
 //   click shift X Y      a click with ctrl / shift / alt held (ctrl+shift too)
 //   scroll N             mouse wheel steps, positive is up
@@ -35,6 +36,13 @@ namespace eterproto::gui {
 namespace {
 
 using Microsoft::WRL::ComPtr;
+
+// The clipboard of a scripted run.
+std::string& RunClipboard()
+{
+    static std::string text;
+    return text;
+}
 
 // Frames each input step waits, so ImGui's event queue can spread presses and releases over frames.
 constexpr int kSettleFrames = 4;
@@ -288,6 +296,18 @@ void Automation::Parse(const std::filesystem::path& script)
             if (step.rest.empty())
                 throw bad("expected text");
         }
+        else if (step.command == "clip")
+        {
+            std::string text;
+            for (std::size_t i = 0; i < step.rest.size(); ++i)
+            {
+                if (step.rest[i] == '\\' && i + 1 < step.rest.size() && (step.rest[i + 1] == 't' || step.rest[i + 1] == 'n'))
+                    text += step.rest[++i] == 't' ? '\t' : '\n';
+                else
+                    text += step.rest[i];
+            }
+            step.rest = std::move(text);
+        }
         else if (step.command != "close")
             throw bad("unknown step");
         steps_.push_back(std::move(step));
@@ -302,6 +322,14 @@ void Automation::BeforeFrame(HWND window)
     {
         Fail("gave up after " + std::to_string(kMaxFrames) + " frames");
         return;
+    }
+    // The run's own clipboard: copy and paste in a scenario never touch the user's.
+    if (!clipboardSet_)
+    {
+        clipboardSet_ = true;
+        auto& platform = ImGui::GetPlatformIO();
+        platform.Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text) { RunClipboard() = text ? text : ""; };
+        platform.Platform_GetClipboardTextFn = [](ImGuiContext*) -> const char* { return RunClipboard().c_str(); };
     }
     // Real time passes between frames so time-based behaviour (double clicks, tooltips) stays plausible.
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -358,6 +386,8 @@ void Automation::Run(const Step& step, HWND window)
         io.AddInputCharactersUTF8(step.rest.c_str());
         waitFrames_ = kSettleFrames;
     }
+    else if (c == "clip")
+        ImGui::SetClipboardText(step.rest.c_str());
     else if (c == "click" || c == "dclick" || c == "rclick" || c == "move")
     {
         io.AddMousePosEvent(step.x, step.y);

@@ -526,6 +526,96 @@ std::size_t CurrentCell(const ProtoTab& tab)
     return order.empty() ? kNoColumn : order.front();
 }
 
+enum class BarIcon
+{
+    Plus,
+    Minus,
+    Check,
+    Cross,
+    Reload,
+};
+
+// A small icon button of the row bar; true when clicked and enabled.
+bool BarButton(const char* id, BarIcon icon, bool enabled, const char* tooltip)
+{
+    const auto size = ImGui::GetFrameHeight();
+    ImGui::BeginDisabled(!enabled);
+    const auto pressed = ImGui::InvisibleButton(id, { size * 1.3f, size });
+    const auto hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+    const auto min = ImGui::GetItemRectMin();
+    const auto max = ImGui::GetItemRectMax();
+    auto* const draw = ImGui::GetWindowDrawList();
+    if (hovered && enabled)
+        draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered), 3.0f);
+    const auto colour = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImVec2 c{ (min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f };
+    const auto r = size * 0.27f;
+    const auto thick = std::max(1.5f, size * 0.09f);
+    switch (icon)
+    {
+    case BarIcon::Plus:
+        draw->AddLine({ c.x - r, c.y }, { c.x + r, c.y }, colour, thick);
+        draw->AddLine({ c.x, c.y - r }, { c.x, c.y + r }, colour, thick);
+        break;
+    case BarIcon::Minus:
+        draw->AddLine({ c.x - r, c.y }, { c.x + r, c.y }, colour, thick);
+        break;
+    case BarIcon::Check:
+    {
+        const ImVec2 points[] = { { c.x - r, c.y }, { c.x - r * 0.3f, c.y + r * 0.7f }, { c.x + r, c.y - r * 0.7f } };
+        draw->AddPolyline(points, 3, colour, ImDrawFlags_None, thick);
+        break;
+    }
+    case BarIcon::Cross:
+        draw->AddLine({ c.x - r * 0.8f, c.y - r * 0.8f }, { c.x + r * 0.8f, c.y + r * 0.8f }, colour, thick);
+        draw->AddLine({ c.x - r * 0.8f, c.y + r * 0.8f }, { c.x + r * 0.8f, c.y - r * 0.8f }, colour, thick);
+        break;
+    case BarIcon::Reload:
+    {
+        constexpr auto start = -1.2f;
+        constexpr auto end = 3.9f;
+        draw->PathArcTo(c, r, start, end, 16);
+        draw->PathStroke(colour, ImDrawFlags_None, thick);
+        // The arrow head at the start of the arc, pointing along it.
+        const ImVec2 tip{ c.x + r * std::cos(start), c.y + r * std::sin(start) };
+        draw->AddTriangleFilled({ tip.x + r * 0.55f, tip.y }, { tip.x - r * 0.15f, tip.y - r * 0.5f }, { tip.x - r * 0.15f, tip.y + r * 0.5f }, colour);
+        break;
+    }
+    }
+    ImGui::EndDisabled();
+    if (hovered)
+        ImGui::SetTooltip("%s", tooltip);
+    ImGui::SameLine(0.0f, 2.0f);
+    return pressed && enabled;
+}
+
+// Under the grid: new row, delete rows, add or drop the new row, reload from disk.
+void DrawRowBar(App& app, ProtoTab& tab)
+{
+    const auto& table = tab.Table();
+    const auto keyed = tab.proto->key != kNoColumn;
+    const auto draft = tab.draft != kNoColumn && tab.draft < table.Size() && !table.Deleted(tab.draft);
+    const auto current = tab.current < table.Size() && !table.Deleted(tab.current);
+    const auto anySelected = current || std::any_of(tab.selected.begin(), tab.selected.end(), [](char s) { return s != 0; });
+    if (BarButton("##new", BarIcon::Plus, keyed, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
+        app.Guard([&] { app.NewRow(tab); });
+    if (BarButton("##delete", BarIcon::Minus, anySelected, "Delete the selected rows (Ctrl+Delete)"))
+        app.Guard([&] { app.DeleteRows(tab); });
+    if (BarButton("##post", BarIcon::Check, draft, "Add the new row: it takes its place in vnum order"))
+        app.Guard([&] { app.CommitDraft(tab); });
+    if (BarButton("##cancel", BarIcon::Cross, draft, "Drop the new row"))
+        app.Guard([&] { app.CancelDraft(tab); });
+    if (BarButton("##reload", BarIcon::Reload, true, "Reload the files from disk (asks about unsaved edits first)"))
+        app.Guard([&] { app.ReloadFiles(); });
+    ImGui::AlignTextToFramePadding();
+    // A button may have just added or dropped the draft.
+    if (tab.draft != kNoColumn && tab.draft < table.Size() && !table.Deleted(tab.draft) && keyed)
+        ImGui::TextDisabled("* new row %lld: fill it in, then the check mark adds it", static_cast<long long>(table.At(tab.draft)[tab.proto->key].number));
+    else
+        ImGui::TextDisabled("Ctrl+C / Ctrl+V copy and paste rows as tab-separated text");
+    ImGui::NewLine();
+}
+
 // Keys on the grid when no field has the keyboard: arrows move the current cell, Enter or F2 edits it, typing replaces it.
 void GridKeys(App& app, ProtoTab& tab, bool focused)
 {
@@ -534,6 +624,18 @@ void GridKeys(App& app, ProtoTab& tab, bool focused)
         || tab.current >= table.Size() || table.Deleted(tab.current))
         return;
     const auto& io = ImGui::GetIO();
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_C))
+    {
+        app.Guard([&] { app.CopyGridRows(tab, DisplayOrder(tab)); });
+        return;
+    }
+    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_V))
+    {
+        const auto order = DisplayOrder(tab);
+        const auto column = CurrentCell(tab);
+        app.Guard([&] { app.PasteGrid(tab, order, column); });
+        return;
+    }
     if (io.KeyCtrl || io.KeyAlt)
         return;
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
@@ -732,7 +834,8 @@ void DrawGrid(App& app, ProtoTab& tab)
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortMulti
         | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
     const auto columnCount = static_cast<int>(tab.columns.size());
-    if (columnCount == 0 || !ImGui::BeginTable(("grid_" + proto.name).c_str(), columnCount, flags))
+    // The row bar under the grid keeps its line.
+    if (columnCount == 0 || !ImGui::BeginTable(("grid_" + proto.name).c_str(), columnCount, flags, { 0.0f, -ImGui::GetFrameHeightWithSpacing() }))
         return;
 
     ImGui::TableSetupScrollFreeze(1, 1);
@@ -864,7 +967,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                 if (i == 0)
                 {
                     const auto selected = tab.selected[row] != 0 || tab.current == row;
-                    const auto label = (editing ? std::string() : text) + "##row";
+                    const auto label = (row == tab.draft ? "* " : "") + (editing ? std::string() : text) + "##row";
                     // The default hover is brighter than the selection, so a row under the mouse looked selected:
                     // hover faint, selection strong.
                     const auto rowSelected = RowSelectedColour();
@@ -1025,6 +1128,7 @@ void DrawGrid(App& app, ProtoTab& tab)
         }
     }
     DrawCellList(tab);
+    DrawRowBar(app, tab);
 }
 
 }

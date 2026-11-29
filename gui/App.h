@@ -61,6 +61,7 @@ struct ProtoTab
     std::size_t current = kNoColumn;     // row shown in the edit panel
     std::size_t cell = kNoColumn;        // the grid's current cell: its table column in the current row
     std::vector<char> selected;          // per row
+    std::size_t draft = kNoColumn;       // the new row being filled in (+ / Insert): shown last, marked *, until added
     std::size_t anchor = kNoColumn;      // shift-click anchor
     std::vector<SortKey> sort;           // as the headers show it: a click sorts by one column, Shift+click adds one
     bool sortOpen = false;               // the Sort panel under the Where line
@@ -148,8 +149,19 @@ public:
     bool focusSearch = false;   // Edit > Find: the filter bar's Search field takes the keyboard on the next frame
     // Edit > Copy rows as ...: the selected rows (else the edited one) of the tab, in the order shown, to the clipboard.
     void CopyRows(ProtoTab& tab, app::SnippetFormat format);
-    // Edit > New row: a default row with the next free key, made current.
+    // Edit > New row (+ under the grid, Insert): a draft row with the first free vnum after the current row, shown last
+    // and marked * until the check mark adds it (it then takes its place in vnum order) or the cross drops it.
     void NewRow(ProtoTab& tab);
+    void CommitDraft(ProtoTab& tab);
+    void CancelDraft(ProtoTab& tab);
+    // Ctrl+C on the grid: the selected rows (else the current one) as tab-separated text, the shown columns in order.
+    void CopyGridRows(ProtoTab& tab, const std::vector<std::size_t>& order);
+    // Ctrl+V on the grid: lines with one cell per shown column are new rows (moved to the nearest free vnums when
+    // theirs are taken); anything else fills the cells from the current one, right and down. One undo step.
+    void PasteGrid(ProtoTab& tab, const std::vector<std::size_t>& order, std::size_t column);
+    // The bar's reload: the tabs again from their files (asks about unsaved edits first).
+    void ReloadFiles();
+    void SetStatus(std::string message) { saveMessage_ = std::move(message); }
     // Edit > Duplicate rows: opens the dialog for the selected rows (else the current one).
     void DuplicateRow(ProtoTab& tab);
     void DrawDuplicateRows();

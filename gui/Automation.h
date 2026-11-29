@@ -64,6 +64,7 @@ private:
     std::optional<std::chrono::steady_clock::time_point> waitUntil_;
     std::optional<std::filesystem::path> shot_;
     bool done_ = false;
+    bool clipboardSet_ = false;
     int exitCode_ = 0;
 };
 

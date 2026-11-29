@@ -4,7 +4,8 @@
 # flags cell's list toggles a flag; typing on a cell replaces it and Tab writes it and edits the next one; an unknown
 # token is kept (shown red); Insert adds a row and Ctrl+Delete deletes it; the Where builder and a cell's right-click
 # Filter narrow the rows; the Sort panel sorts by two columns; LEVEL (items) filters and sorts; Duplicate rows copies
-# a Shift-selected +0..+9 chain to the nearest free ten-block with its refine chain, saved in vnum order.
+# a Shift-selected +0..+9 chain to the nearest free ten-block with its refine chain, saved in vnum order; Ctrl+C /
+# Ctrl+V paste a cell block and whole rows; Insert's draft row is added with the bar's check mark.
 # Coordinates are for the default 1400x860 window.
 param([switch]$Release, [switch]$Keep)
 $ErrorActionPreference = 'Stop'
@@ -339,6 +340,69 @@ foreach ($line in $lines) { $cells = $line -split "`t"; $refine[$cells[0]] = $ce
 for ($v = 400; $v -le 408; $v++) { if ($refine["$v"] -ne "$($v + 1)") { throw "item $v should refine into $($v + 1), not $($refine["$v"])" } }
 if ($refine['409'] -ne '0') { throw 'item 409 (+9) should not refine' }
 if ($refine['10'] -ne '11') { throw 'the original item 10 should still refine into 11' }
+
+# Copy and paste (the run has its own clipboard) and the row bar under the grid (+ 22, check mark 84, at y 815):
+# "777<TAB>888" pasted on item 12's GOLD fills GOLD and SHOP_BUY_PRICE; Ctrl+C on items 10-11 and Ctrl+V pastes them
+# as new rows at 400-401 (their vnums are taken; by tens) with the refine link between them; Insert opens a draft row
+# after the current one (402), typed into and added with the check mark; everything saved in vnum order.
+$ws6 = Join-Path $work 'ws6'
+New-Item -ItemType Directory -Force $ws6 | Out-Null
+Copy-Item (Join-Path $golden '*.txt') $ws6
+Run-Steps 'clipboard' $ws6 @'
+frames 20
+move 1170 218
+frames 3
+click 1170 218
+frames 5
+clip 777\t888
+key ctrl+v
+frames 10
+move 40 178
+frames 3
+click 40 178
+frames 5
+move 40 198
+frames 3
+click shift 40 198
+frames 5
+key ctrl+c
+frames 3
+key ctrl+v
+frames 15
+shot {WORK}\10-pasted.png
+key insert
+frames 10
+key right
+frames 3
+type Prova
+key enter
+frames 5
+shot {WORK}\10-draft.png
+move 84 815
+frames 3
+click 84 815
+frames 15
+shot {WORK}\10-added.png
+key ctrl+s
+frames 30
+close
+'@
+if (Select-String -Path (Join-Path $work 'clipboard.txt.log') -Pattern 'app error' -Quiet) { throw 'clipboard: the app showed an error (see clipboard.txt.log)' }
+$rows = @{}
+$order = @()
+$header = $null
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $ws6 'item_proto.txt'), [Text.Encoding]::GetEncoding(949))) {
+    $cells = $line -split "`t"
+    if (-not $header) { $header = $cells; continue }
+    $rows[$cells[0]] = $cells
+    $order += [long](($cells[0] -split '~')[0])
+}
+for ($i = 1; $i -lt $order.Count; $i++) { if ($order[$i] -lt $order[$i - 1]) { throw "clipboard: item_proto.txt out of vnum order at $($order[$i])" } }
+$gold = [array]::IndexOf($header, 'GOLD'); $shop = [array]::IndexOf($header, 'SHOP_BUY_PRICE'); $ref = [array]::IndexOf($header, 'REFINE')
+if ($rows['12'][$gold] -ne '777' -or $rows['12'][$shop] -ne '888') { throw 'clipboard: item 12 should have GOLD 777 and SHOP_BUY_PRICE 888' }
+if (-not $rows['400'] -or -not $rows['401']) { throw 'clipboard: the pasted rows should be 400 and 401' }
+if ($rows['400'][$ref] -ne '401') { throw 'clipboard: pasted 400 should refine into 401' }
+if (-not $rows['402'] -or $rows['402'][1] -ne 'Prova') { throw 'clipboard: the draft row 402 named Prova should be saved' }
 
 Write-Host "grid scenario passed; screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

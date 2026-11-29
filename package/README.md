@@ -109,8 +109,15 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   filter, Enter takes the first match; flags are ticked one by one; hover a flag to see what it does in game). A token the schema doesn't define (`FOO`, a flag
   from another server) is written as typed and shown red. A value the column can't hold at all (letters in a number
   column) turns the cell red, says why and is not written.
-- Edit > New row (Insert) adds a row with the next free vnum and Delete rows (Ctrl+Delete) deletes the selected rows;
-  they are on a row's right-click menu too. Every change can be undone (Ctrl+Z / Ctrl+Y).
+- The bar under the grid: **+** New row (Insert) opens a new row with the first free vnum after the current row,
+  shown last and marked `*` while you fill it in; the **check mark** adds it (it takes its place in vnum order), the
+  **cross** drops it. **-** deletes the selected rows (Ctrl+Delete, also on a row's right-click menu); the **arrow**
+  reloads the files from disk (asking about unsaved edits first). Every change can be undone (Ctrl+Z / Ctrl+Y).
+- **Ctrl+C / Ctrl+V** on the grid copy and paste tab-separated text, as spreadsheets and database tools do: Ctrl+C
+  puts the selected rows on the clipboard, the shown columns in their order. Ctrl+V of lines with a cell for every
+  shown column adds them as new rows (one undo step; when their vnums are taken they move together to the nearest
+  free ones, refine links between them kept); anything else fills cells from the current one, right and down. A
+  header line with the column names is skipped; a value a column can't hold is refused and named.
 - Edit > Duplicate rows... (Ctrl+D) copies the selected rows (Ctrl or Shift click for more) under new vnums. It
   proposes the free vnums nearest to them, keeping the gaps between the rows; on items it moves by tens when the
   group starts on a ten (untick "In steps of 10" for any free vnum), so Sword+0..+9 lands on another +0..+9. Type

@@ -37,6 +37,11 @@
   vnum: a dialog proposes the nearest free vnums for the whole group (gaps kept; items by tens when the group starts
   on a ten, so a +0..+9 chain lands on another), shows old -> new and refuses a vnum already taken. Refined vnums
   that point inside the group follow the copy. One undo step.
+- **GUI: a bar under the grid** with new row, delete rows, add / drop the new row and reload. New row (also Insert)
+  now opens a draft row with the first free vnum after the current row: it stays last, marked `*`, while you fill it
+  in, and the check mark adds it in vnum order (the cross drops it).
+- **GUI: Ctrl+C / Ctrl+V on the grid** as tab-separated text: whole rows (pasted as new rows, moved to the nearest
+  free vnums when theirs are taken) or a block of cells from the current one. Works with spreadsheets.
 
 ## 2.4.0
 

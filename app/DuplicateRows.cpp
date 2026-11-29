@@ -42,14 +42,14 @@ std::optional<std::int64_t> FirstTakenIn(const std::vector<KeySpan>& merged, std
 
 }
 
-std::vector<KeySpan> TakenKeys(const EditTable& table)
+std::vector<KeySpan> TakenKeys(const EditTable& table, std::span<const std::size_t> except)
 {
     std::vector<KeySpan> taken;
     const auto key = table.Schema().key;
     if (key == kNoColumn)
         return taken;
     for (std::size_t row = 0; row < table.Size(); ++row)
-        if (!table.Deleted(row))
+        if (!table.Deleted(row) && std::find(except.begin(), except.end(), row) == except.end())
             taken.push_back({ table.At(row)[key].number, table.At(row)[key].number + std::max<std::int64_t>(table.At(row)[key].extra, 0) });
     return taken;
 }
@@ -90,41 +90,71 @@ std::optional<std::int64_t> NearestFreeShift(std::span<const KeySpan> taken, std
     }
 }
 
+std::optional<std::int64_t> NextFreeKey(std::span<const KeySpan> taken, std::int64_t from, std::int64_t maxKey)
+{
+    auto key = std::max<std::int64_t>(from + 1, 1);
+    for (const auto& span : Merge(taken))
+    {
+        if (span.last < key)
+            continue;
+        if (span.first > key)
+            break;
+        key = span.last + 1;
+    }
+    if (key > maxKey)
+        return std::nullopt;
+    return key;
+}
+
 std::optional<std::int64_t> FirstTaken(std::span<const KeySpan> taken, std::span<const KeySpan> group, std::int64_t shift)
 {
     return FirstTakenIn(Merge(taken), group, shift);
 }
 
-std::vector<std::size_t> DuplicateRows(EditTable& table, std::span<const std::size_t> rows, std::int64_t shift)
+void ShiftKeys(EditTable& table, std::span<const std::size_t> rows, std::int64_t shift)
 {
     const auto& proto = table.Schema();
     const auto key = proto.key;
+    if (key == kNoColumn || shift == 0)
+        return;
     const auto refined = proto.Find("refined_vnum");
     const auto group = GroupKeys(table, rows);
     const auto inGroup = [&](std::int64_t vnum) {
         return std::any_of(group.begin(), group.end(), [&](const KeySpan& span) { return vnum >= span.first && vnum <= span.last; });
     };
-
-    std::vector<std::size_t> added;
     table.Begin();
     try
     {
         for (const auto row : rows)
         {
-            const auto copy = table.Duplicate(row);
-            added.push_back(copy);
-            if (key == kNoColumn)
-                continue;
-            auto moved = table.At(copy)[key];
+            auto moved = table.At(row)[key];
             moved.number += shift;
-            table.Set(copy, key, std::move(moved));
-            if (refined != kNoColumn && table.At(copy)[refined].number != 0 && inGroup(table.At(copy)[refined].number))
+            table.Set(row, key, std::move(moved));
+            if (refined != kNoColumn && table.At(row)[refined].number != 0 && inGroup(table.At(row)[refined].number))
             {
-                auto next = table.At(copy)[refined];
+                auto next = table.At(row)[refined];
                 next.number += shift;
-                table.Set(copy, refined, std::move(next));
+                table.Set(row, refined, std::move(next));
             }
         }
+    }
+    catch (...)
+    {
+        table.Commit();
+        throw;
+    }
+    table.Commit();
+}
+
+std::vector<std::size_t> DuplicateRows(EditTable& table, std::span<const std::size_t> rows, std::int64_t shift)
+{
+    std::vector<std::size_t> added;
+    table.Begin();
+    try
+    {
+        for (const auto row : rows)
+            added.push_back(table.Duplicate(row));
+        ShiftKeys(table, added, shift);
     }
     catch (...)
     {

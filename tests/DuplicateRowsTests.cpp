@@ -13,6 +13,8 @@ using eterproto::app::FirstTaken;
 using eterproto::app::GroupKeys;
 using eterproto::app::KeySpan;
 using eterproto::app::NearestFreeShift;
+using eterproto::app::NextFreeKey;
+using eterproto::app::ShiftKeys;
 using eterproto::app::TakenKeys;
 using namespace editfixtures;
 
@@ -52,6 +54,30 @@ TEST_CASE("The nearest free shift moves the whole group onto free keys, up first
     CHECK(FirstTaken(taken, std::vector<KeySpan>{ { 10, 19 } }, 20) == std::nullopt);
     CHECK(FirstTaken(taken, std::vector<KeySpan>{ { 10, 19 } }, 15) == 25);
     CHECK(FirstTaken(taken, std::vector<KeySpan>{ { 10, 19 } }, 0) == 10);
+
+    // The next free key after a row: past every span it runs into.
+    CHECK(NextFreeKey(taken, 19) == 30);
+    CHECK(NextFreeKey(taken, 30) == 31);
+    CHECK(NextFreeKey(taken, 39) == 50);
+    CHECK(NextFreeKey(taken, 0) == 1);
+    CHECK(NextFreeKey(std::vector<KeySpan>{ { 1, 5 } }, 3, 5) == std::nullopt);
+}
+
+TEST_CASE("Shifting rows moves their keys and the refined vnums that point among them")
+{
+    EditTable table(Item());
+    table.Load({ ItemRow(10, 11), ItemRow(11, 0), ItemRow(20, 11) }, {});
+    const std::vector<std::size_t> rows{ 0, 1 };
+    ShiftKeys(table, rows, 5);
+    const auto key = Item().key;
+    const auto refined = Item().Find("refined_vnum");
+    CHECK(table.At(0)[key].number == 15);
+    CHECK(table.At(0)[refined].number == 16);
+    CHECK(table.At(1)[key].number == 16);
+    CHECK(table.At(2)[refined].number == 11);   // not shifted: another row's link
+    CHECK(TakenKeys(table, rows) == std::vector<KeySpan>{ { 20, 20 } });
+    REQUIRE(table.Undo());
+    CHECK(table.At(0)[key].number == 10);
 }
 
 TEST_CASE("Duplicating rows: new keys, ranges kept, refined vnums inside the group follow, one undo step")
