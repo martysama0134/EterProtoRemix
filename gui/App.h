@@ -249,6 +249,8 @@ private:
     void DrawProfileAndCodepage();
     void DrawCountryPicker();
     bool IsBaseCountry(std::string_view country) const;
+    // A root names file next to the txt (any open tab): without one, (root) holds nothing and is not offered.
+    bool HasRootNames() const;
     void OpenAddLanguage();
     void DrawAddLanguage();
     // Packs every country from the files on disk (<folder>/<country>/<binary>, backups kept) and shows the result.

@@ -603,6 +603,8 @@ void App::ApplyColumns()
 
 void App::PickCountry(int index)
 {
+    if (index < 0 && !countries_.empty() && !HasRootNames())
+        return;   // no root names file: (root) holds nothing
     picked_ = index >= 0 && static_cast<std::size_t>(index) < countries_.size() ? index : -1;
     settings_.recentCountries[PathToUtf8(folder_)] = picked_ < 0 ? std::string() : countries_[static_cast<std::size_t>(picked_)];
     settings_.Save();
@@ -741,6 +743,14 @@ bool App::OpenFolder(const std::filesystem::path& dir, const std::filesystem::pa
         else
         {
             // First time here: the default language when it has a folder (else the root names, which are in it).
+            for (std::size_t i = 0; i < countries_.size(); ++i)
+                if (IsBaseCountry(countries_[i]))
+                    picked_ = static_cast<int>(i);
+        }
+        // No root names file: (root) would only repeat NAME, so a country is shown (the default one, else the first).
+        if (picked_ < 0 && !countries_.empty() && !HasRootNames())
+        {
+            picked_ = 0;
             for (std::size_t i = 0; i < countries_.size(); ++i)
                 if (IsBaseCountry(countries_[i]))
                     picked_ = static_cast<int>(i);
@@ -2506,8 +2516,10 @@ void App::DrawCountryPicker()
         const auto codeX = flag.x + pad * 2;
         const auto languageX = codeX + font * 3.0f;
 
-        if (ImGui::Selectable("##root", picked_ < 0, 0, { width, 0 }))
+        const auto offerRoot = HasRootNames();
+        if (offerRoot && ImGui::Selectable("##root", picked_ < 0, 0, { width, 0 }))
             PickCountry(-1);
+        if (offerRoot)
         {
             const auto min = ImGui::GetItemRectMin();
             const auto mid = min.y + (ImGui::GetItemRectSize().y - flag.y) * 0.5f;
@@ -2520,8 +2532,8 @@ void App::DrawCountryPicker()
                 : tab->source->HasRootNames() ? tab->proto->namesFile + ", the fallback"
                                               : "no " + tab->proto->namesFile + ": shows NAME (what a pack writes)";
             draw->AddText({ min.x + languageX + font * 1.0f, min.y }, dim, rootText.c_str());
+            ImGui::Separator();
         }
-        ImGui::Separator();
 
         // The base language first, then the others as they are.
         std::vector<std::size_t> order;
@@ -2605,6 +2617,11 @@ void App::DrawCountryPicker()
         }
         ImGui::EndComboPreview();
     }
+}
+
+bool App::HasRootNames() const
+{
+    return std::any_of(tabs_.begin(), tabs_.end(), [](const ProtoTab& tab) { return tab.source && tab.source->HasRootNames(); });
 }
 
 std::string App::RootLanguage() const
