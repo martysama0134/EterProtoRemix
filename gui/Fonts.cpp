@@ -44,7 +44,7 @@ std::optional<Family> Bundled(app::ThemeFont font)
     case app::ThemeFont::PlusJakartaSans:
         return Family{ Of(kFont_PlusJakartaSans_Regular), Of(kFont_PlusJakartaSans_Bold) };
     case app::ThemeFont::IbmPlexSans:
-        return Family{ Of(kFont_IBMPlexSans_Regular), Of(kFont_IBMPlexSans_Bold) };
+        return Family{ Of(kFont_EterProtoSans_Regular), Of(kFont_EterProtoSans_Bold) };
     case app::ThemeFont::SpaceGrotesk:
         return Family{ Of(kFont_SpaceGrotesk_Regular), Of(kFont_SpaceGrotesk_Bold) };
     case app::ThemeFont::Segoe:
@@ -226,6 +226,8 @@ void LoadFonts(ImGuiIO& io, float scale, app::ThemeFont font)
 
     const auto titleSize = 34.0f * scale;
     g_title = family ? AddMemory(io, family->bold, titleSize, text, false) : AddFile(io, "seguisb.ttf", titleSize, text, false);
+    if (!g_title)
+        g_title = g_bold;   // Classic without Segoe UI Semibold
     g_mono = AddMemory(io, Of(kFont_JetBrainsMono_Regular), 14.0f * scale, text, false);
     {
         ImFontConfig config;

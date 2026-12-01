@@ -20,13 +20,14 @@ OUT = ROOT / 'gui' / 'fonts'
 GOOGLE = 'https://raw.githubusercontent.com/google/fonts/3be84ecb1cb6f259e6766badc72d86fcb28f5232/ofl/'
 LUCIDE = 'https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/'
 
-# (output name, google/fonts folder, variable file, weights, fixed axes)
+# (output name, google/fonts folder, variable file, weights, fixed axes, new family name or None, licence file name)
+# IBM Plex reserves the name "Plex" (OFL Reserved Font Name): a cut-down copy must not carry it, so it is renamed.
 TEXT_FONTS = [
-    ('Manrope', 'manrope', 'Manrope[wght].ttf', (400, 700), {}),
-    ('PlusJakartaSans', 'plusjakartasans', 'PlusJakartaSans[wght].ttf', (400, 700), {}),
-    ('IBMPlexSans', 'ibmplexsans', 'IBMPlexSans[wdth,wght].ttf', (400, 700), {'wdth': 100}),
-    ('SpaceGrotesk', 'spacegrotesk', 'SpaceGrotesk[wght].ttf', (400, 700), {}),
-    ('JetBrainsMono', 'jetbrainsmono', 'JetBrainsMono[wght].ttf', (400,), {}),
+    ('Manrope', 'manrope', 'Manrope[wght].ttf', (400, 700), {}, None, 'Manrope'),
+    ('PlusJakartaSans', 'plusjakartasans', 'PlusJakartaSans[wght].ttf', (400, 700), {}, None, 'PlusJakartaSans'),
+    ('EterProtoSans', 'ibmplexsans', 'IBMPlexSans[wdth,wght].ttf', (400, 700), {'wdth': 100}, 'EterProto Sans', 'IBMPlexSans'),
+    ('SpaceGrotesk', 'spacegrotesk', 'SpaceGrotesk[wght].ttf', (400, 700), {}, None, 'SpaceGrotesk'),
+    ('JetBrainsMono', 'jetbrainsmono', 'JetBrainsMono[wght].ttf', (400,), {}, None, 'JetBrainsMono'),
 ]
 # Latin, Latin Extended, Greek, Cyrillic, punctuation, Euro, trade mark: what each font has of them.
 TEXT_RANGES = [(0x20, 0x24F), (0x370, 0x3FF), (0x400, 0x4FF), (0x2000, 0x206F), (0x20AC, 0x20AC), (0x2122, 0x2122)]
@@ -60,17 +61,31 @@ def subset_font(font, unicodes):
     subsetter.subset(font)
 
 
+def rename(font, family, style):
+    """New family names: every name record that names the font (not the copyright or the licence)."""
+    table = font['name']
+    for name_id in (1, 2, 3, 4, 6, 16, 17, 18, 21, 22, 25):
+        table.removeNames(nameID=name_id)
+    table.setName(family, 1, 3, 1, 0x409)
+    table.setName(style, 2, 3, 1, 0x409)
+    table.setName(f'{family} {style}; cut down from IBM Plex Sans', 3, 3, 1, 0x409)
+    table.setName(f'{family} {style}', 4, 3, 1, 0x409)
+    table.setName(family.replace(' ', '') + '-' + style, 6, 3, 1, 0x409)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     text_unicodes = [c for start, end in TEXT_RANGES for c in range(start, end + 1)]
-    for name, folder, file, weights, fixed in TEXT_FONTS:
+    for name, folder, file, weights, fixed, family, licence in TEXT_FONTS:
         data = fetch(GOOGLE + folder + '/' + urllib.request.quote(file))
-        (OUT / f'OFL-{name}.txt').write_bytes(fetch(GOOGLE + folder + '/OFL.txt'))
+        (OUT / f'OFL-{licence}.txt').write_bytes(fetch(GOOGLE + folder + '/OFL.txt'))
         for weight in weights:
             font = TTFont(io.BytesIO(data), recalcTimestamp=False)
             font = instancer.instantiateVariableFont(font, {'wght': weight, **fixed})
             font.recalcTimestamp = False   # same bytes on every run
             subset_font(font, text_unicodes)
+            if family:
+                rename(font, family, WEIGHT_NAMES[weight])
             path = OUT / f'{name}-{WEIGHT_NAMES[weight]}.ttf'
             font.save(path)
             print(path.name, path.stat().st_size)

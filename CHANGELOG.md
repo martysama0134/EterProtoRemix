@@ -6,8 +6,8 @@
   **Ember Forge** (warm charcoal and ember orange), **Porcelain** (light ivory and cobalt) and **Neon Noir** (violet
   black, rose and cyan); **Classic** keeps the look from before. Slate, Amber, Black and Light are gone: a saved Light
   opens as Porcelain, the old Neon Noir as the new one, the others as Jade Night.
-- **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk and JetBrains Mono
-  (SIL Open Font License) and Lucide icons (ISC). Segoe UI still draws what a theme's font lacks (Cyrillic, Greek,
+- **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans (renamed EterProto Sans in its cut-down
+  copy, as its licence asks), Space Grotesk and JetBrains Mono (SIL Open Font License) and Lucide icons (ISC). Segoe UI still draws what a theme's font lacks (Cyrillic, Greek,
   Arabic) and Malgun Gothic the Korean names.
 - **GUI: start screen** with the four ways in as cards, the recent folders and files with what each is (folder,
   packed, txt, names, the profile), the themes in their own colours and the Edit cells switch.
