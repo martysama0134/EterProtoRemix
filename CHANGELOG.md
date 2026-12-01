@@ -4,7 +4,7 @@
 
 - **GUI: a new look.** Five themes, each with its own font: **Neon Noir** (violet black, rose and cyan),
   **Jade Night** (ink teal and jade), **Ember Forge** (warm charcoal and ember orange), and two light ones,
-  **Porcelain Vermilion** and **Porcelain Rose**; **Classic** keeps the look from before. Slate, Amber, Black and Light
+  **Porcelain Vermilion** and **Porcelain Rose**; **Classic Blue** keeps the look from before. Slate, Amber, Black and Light
   are gone: a saved Light opens as Porcelain Vermilion, the others as Auto. **Auto**, the default, follows Windows'
   light / dark setting for apps: Neon Noir when dark, Porcelain Rose when light, switching as Windows does.
 - **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans (renamed EterProto Sans in its cut-down

@@ -2384,8 +2384,9 @@ void App::DrawStart()
             const auto tagSize = label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, tag.c_str());
             const auto tagRight = rowMin.x + inner - removeSize - em * 1.25f;
             const ImVec2 tagMin{ tagRight - tagSize.x - em, rowMin.y + (rowHeight - tagSize.y) * 0.5f - em * 0.15f };
-            list->AddRectFilled(tagMin, { tagRight, tagMin.y + tagSize.y + em * 0.3f }, i == 0 ? Col(t.accent, 0.14f) : Col(t.raised), em);
-            list->AddText(label, label->FontSize, { tagMin.x + em * 0.5f, tagMin.y + em * 0.15f }, Col(i == 0 ? t.accentText : t.muted), tag.c_str());
+            // The newest in the accent, like the Open folder card; the others quiet but readable.
+            list->AddRectFilled(tagMin, { tagRight, tagMin.y + tagSize.y + em * 0.3f }, i == 0 ? Col(t.accent) : Col(t.raised), em);
+            list->AddText(label, label->FontSize, { tagMin.x + em * 0.5f, tagMin.y + em * 0.15f }, Col(i == 0 ? t.onAccent : t.text2), tag.c_str());
             list->PushClipRect({ textX, rowMin.y }, { tagMin.x - em * 0.5f, rowMin.y + rowHeight }, true);
             list->AddText(pathFont, pathFont->FontSize, { textX, nameY + nameFont->FontSize + em * 0.2f }, Col(t.muted), recent.c_str());
             list->PopClipRect();
