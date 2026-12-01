@@ -2055,9 +2055,9 @@ void App::DrawDuplicateRows()
     else if (const auto busy = app::FirstTaken(taken, group, shift))
         problem = "vnum " + std::to_string(*busy) + " is already taken.";
     if (!problem.empty())
-        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", problem.c_str());
+        ImGui::TextColored(IssueTextColour(), "%s", problem.c_str());
     else
-        ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "New vnums %lld-%lld: all free.", static_cast<long long>(low + shift),
+        ImGui::TextColored(Rgb(CurrentTheme().ok), "New vnums %lld-%lld: all free.", static_cast<long long>(low + shift),
             static_cast<long long>(high + shift));
     if (refined)
         ImGui::TextDisabled("A refined vnum that points at one of these rows moves with it: the copied chain refines into itself.");
@@ -2716,8 +2716,8 @@ void App::DrawCountryPicker()
                 const auto size = ImGui::CalcTextSize(count.c_str());
                 right -= size.x;
                 // none yet: red; under 95 %: amber
-                const auto colour = *own == 0 && total > 0 ? IM_COL32(0xd9, 0x77, 0x6b, 0xff)
-                    : total > 0 && *own * 100 < total * 95 ? IM_COL32(0xe0, 0xb0, 0x4a, 0xff) : dim;
+                const auto colour = *own == 0 && total > 0 ? Col(CurrentTheme().issue)
+                    : total > 0 && *own * 100 < total * 95 ? Col(CurrentTheme().warn) : dim;
                 draw->AddText({ right, min.y }, colour, count.c_str());
             }
             if (IsBaseCountry(country))

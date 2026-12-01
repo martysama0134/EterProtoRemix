@@ -1,6 +1,7 @@
 #include "IssuesPanel.h"
 
 #include "App.h"
+#include "Theme.h"
 
 #include <imgui.h>
 
@@ -59,7 +60,7 @@ void DrawIssues(App& app, ProtoTab& tab, bool& open)
                 if (issue.warning)
                     ImGui::TextDisabled("warning");
                 else
-                    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), issue.live ? "edit" : "error");
+                    ImGui::TextColored(IssueTextColour(), issue.live ? "edit" : "error");
             }
         }
         ImGui::EndTable();

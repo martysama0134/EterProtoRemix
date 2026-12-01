@@ -3,6 +3,7 @@
 #include "App.h"
 #include "Highlight.h"
 #include "HighlightInput.h"
+#include "Theme.h"
 
 #include <eterproto/TextRow.h>
 
@@ -244,7 +245,7 @@ void MassUpdate::DrawStatement(App& app)
 {
     ImGui::SetNextItemWidth(-ImGui::GetFontSize() * 16);
     if (error_)
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Border, IssueTextColour());
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
     const auto* const active = app.ActiveTab();
     const auto* const proto = target_ ? target_->proto : active ? active->proto : nullptr;
@@ -314,9 +315,9 @@ void MassUpdate::DrawStatement(App& app)
     if (const auto* const tab = app.ActiveTab())
         ColouredStatement(*(target_ ? target_->proto : tab->proto), statement_);
     if (error_)
-        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", status_.c_str());
+        ImGui::TextColored(IssueTextColour(), "%s", status_.c_str());
     else if (!status_.empty())
-        ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "%s", status_.c_str());
+        ImGui::TextColored(Rgb(CurrentTheme().ok), "%s", status_.c_str());
 }
 
 void MassUpdate::DrawPreview(App& app)
@@ -326,7 +327,12 @@ void MassUpdate::DrawPreview(App& app)
         computedFor_ = "\x01";
     ImGui::SameLine();
     ImGui::BeginDisabled(!canApply);
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.45f, 0.78f, 1.0f));
+    // Apply is the one action here: the accent, its text in the on-accent colour.
+    const auto& t = CurrentTheme();
+    ImGui::PushStyleColor(ImGuiCol_Button, Rgb(t.accent));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Rgb(t.accentText));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Rgb(t.accent, 0.8f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Rgb(t.onAccent));
     const auto applyKey = canApply && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Enter);
     if (ImGui::Button("Apply") || applyKey)
         app.Guard([&] {
@@ -335,7 +341,7 @@ void MassUpdate::DrawPreview(App& app)
             app.Prefs().Save();
             computedFor_ = "\x01";
         });
-    ImGui::PopStyleColor();
+    ImGui::PopStyleColor(4);
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (preview_)
@@ -380,14 +386,14 @@ void MassUpdate::DrawPreview(App& app)
                 ImGui::TextDisabled("%s", before.c_str());
                 const auto min = ImGui::GetItemRectMin();
                 const auto max = ImGui::GetItemRectMax();
-                ImGui::GetWindowDrawList()->AddLine({ min.x, (min.y + max.y) / 2 }, { max.x, (min.y + max.y) / 2 }, IM_COL32(150, 150, 150, 255));
+                ImGui::GetWindowDrawList()->AddLine({ min.x, (min.y + max.y) / 2 }, { max.x, (min.y + max.y) / 2 }, ImGui::GetColorU32(ImGuiCol_TextDisabled));
                 ImGui::SameLine();
                 ImGui::TextDisabled("->");
                 ImGui::SameLine();
                 if (change.clamped)
-                    ImGui::TextColored(ImVec4(1.0f, 0.42f, 0.42f, 1.0f), "%s (clamped)", after.c_str());
+                    ImGui::TextColored(IssueTextColour(), "%s (clamped)", after.c_str());
                 else
-                    ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.4f, 1.0f), "%s", after.c_str());
+                    ImGui::TextColored(Rgb(CurrentTheme().gold), "%s", after.c_str());
             }
         }
     }

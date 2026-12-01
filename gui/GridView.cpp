@@ -42,7 +42,6 @@ ImU32 MissingTint()
 {
     return Col(CurrentTheme().issue, 0.12f);
 }
-constexpr ImU32 kFallbackText = IM_COL32(150, 150, 150, 255);
 
 // Enum, subtype and flags columns: the current cell gets a list arrow at its right end.
 bool HasList(const ProtoTab& tab, std::size_t column)
@@ -72,7 +71,7 @@ void Hatch(ImVec2 min, ImVec2 max)
     draw->PushClipRect(min, max, true);
     const auto height = max.y - min.y;
     for (auto x = min.x - height; x < max.x; x += 6.0f)
-        draw->AddLine({ x, max.y }, { x + height, min.y }, IM_COL32(140, 140, 140, 60));
+        draw->AddLine({ x, max.y }, { x + height, min.y }, Col(CurrentTheme().muted, 0.25f));
     draw->PopClipRect();
 }
 
@@ -743,7 +742,7 @@ void DrawEditor(App& app, ProtoTab& tab, float width)
     const auto bad = !g_edit.error.empty();
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, { 2.0f, 0.0f });
     if (bad)
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.55f, 0.12f, 0.12f, 0.95f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, Rgb(CurrentTheme().issue, 0.25f));
     if (g_edit.focus)
     {
         ImGui::SetKeyboardFocusHere();
@@ -1138,7 +1137,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                     DrawEditor(app, tab, cellWidth - arrow);
                 else if (unknown || hasIssue || fallback)
                 {
-                    ImGui::PushStyleColor(ImGuiCol_Text, hasIssue || unknown ? ImGui::GetColorU32(IssueTextColour()) : kFallbackText);
+                    ImGui::PushStyleColor(ImGuiCol_Text, hasIssue || unknown ? ImGui::GetColorU32(IssueTextColour()) : ImGui::GetColorU32(ImGuiCol_TextDisabled));
                     ImGui::TextUnformatted(text.c_str());
                     ImGui::PopStyleColor();
                 }
