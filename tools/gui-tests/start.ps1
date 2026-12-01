@@ -108,5 +108,35 @@ exec cmd /c if not exist "{WORK}\new\item_proto" exit 1
 close
 '@
 
+# A short window: the start screen scrolls under the menu, its band must not paint over the menu bar (Jade Night's
+# menu bar 0x081012 at 300 10, its band 0x0f1e21). Then narrow, for a look at how the cards and the header fold.
+Run-Steps 'small' $null @'
+frames 20
+size 1000 560
+frames 10
+move 500 400
+frames 3
+scroll -1
+frames 10
+shot {WORK}\7-short-scrolled.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\7-short-scrolled.png'); $p = $b.GetPixel(300, 10); if ($p.R -ne 0x08 -or $p.G -ne 0x10 -or $p.B -ne 0x12) { exit 1 }"
+size 760 600
+frames 10
+shot {WORK}\8-narrow-start.png
+size 640 480
+frames 10
+shot {WORK}\8-narrowest-start.png
+size 760 600
+frames 10
+pick {WORK}\ws
+click 120 330
+frames 30
+shot {WORK}\9-narrow-editor.png
+size 640 480
+frames 10
+shot {WORK}\9-narrowest-editor.png
+close
+'@
+
 Write-Host "screenshots in $work"
 if (-not $Keep) { Write-Host '(use -Keep to look at them; folder left in place for inspection either way)' }

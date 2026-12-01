@@ -2177,6 +2177,8 @@ void App::DrawStart()
     const auto& t = CurrentTheme();
     const auto em = ImGui::GetFontSize();
     const auto& style = ImGui::GetStyle();
+    // The band may scroll with the screen, but never over the menu bar above it.
+    const auto menuBottom = ImGui::GetCursorScreenPos().y - style.WindowPadding.y;
     ImGui::BeginChild("start", { 0, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() });
     auto* const draw = ImGui::GetWindowDrawList();
     const auto origin = ImGui::GetCursorScreenPos();
@@ -2201,7 +2203,7 @@ void App::DrawStart()
     const auto bandBottom = bandTop + em * 14;
     {
         const auto* const viewport = ImGui::GetMainViewport();
-        draw->PushClipRectFullScreen();
+        draw->PushClipRect({ viewport->WorkPos.x, menuBottom }, { viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y });
         draw->AddRectFilledMultiColor({ viewport->WorkPos.x, bandTop }, { viewport->WorkPos.x + viewport->WorkSize.x, bandBottom }, Col(t.bandFrom),
             Col(t.bandTo), Col(t.bandTo), Col(t.bandFrom));
         draw->AddLine({ viewport->WorkPos.x, bandBottom }, { viewport->WorkPos.x + viewport->WorkSize.x, bandBottom }, Col(t.line));
@@ -2273,6 +2275,8 @@ void App::DrawStart()
         draw->AddRect(min, max, primary ? Col(t.accent) : hovered ? Col(t.accent, 0.6f) : Col(t.line), rounding);
         const auto ink = primary ? t.onAccent : t.text;
         const auto soft = primary ? t.onAccent : t.muted;
+        // A narrow window: the card's text stays inside it.
+        draw->PushClipRect(min, max, true);
         const auto tile = em * 2.25f;
         const ImVec2 tileMin{ min.x + pad, min.y + pad };
         draw->AddRectFilled(tileMin, { tileMin.x + tile, tileMin.y + tile }, primary ? Col(0x000000, 0.14f) : Col(t.raised), em * 0.625f);
@@ -2282,6 +2286,7 @@ void App::DrawStart()
         text(label, { min.x + pad, titleY + bold->FontSize + em * 0.5f }, soft, action.hint, card.x - pad * 2, primary ? 0.85f : 1.0f);
         if (*action.key)
             text(MonoFont(), { min.x + pad, max.y - pad - MonoFont()->FontSize }, soft, action.key, 0.0f, primary ? 0.85f : 1.0f);
+        draw->PopClipRect();
     }
 
     // Recent folders and files on the left, the look on the right.
@@ -2295,7 +2300,9 @@ void App::DrawStart()
     {
         const char* const hint = "or drop a folder or file on the window";
         const auto hintWidth = label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, hint).x;
-        text(label, { left + recentWidth - hintWidth, lowTop }, t.muted, hint);
+        // Only where it doesn't run into RECENT and Clear (a narrow window).
+        if (left + recentWidth - hintWidth > left + label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, "RECENT  Clear").x + em * 2)
+            text(label, { left + recentWidth - hintWidth, lowTop }, t.muted, hint);
         if (!settings_.recent.empty())
         {
             const char* const clear = "Clear";

@@ -8,6 +8,7 @@
 //   click X Y            left click; also dclick (double), rclick (right) and move
 //   click shift X Y      a click with ctrl / shift / alt held (ctrl+shift too)
 //   scroll N             mouse wheel steps, positive is up
+//   size W H             the window's client area resized to W x H (narrow or short windows)
 //   frames N             render N frames
 //   wait MS              let real time pass (frames keep running)
 //   shot out.png         PNG of the next frame
@@ -272,6 +273,15 @@ void Automation::Parse(const std::filesystem::path& script)
             step.x = static_cast<float>(*x);
             step.y = static_cast<float>(*y);
         }
+        else if (step.command == "size")
+        {
+            const auto w = args.size() == 2 ? Number(args[0]) : std::nullopt;
+            const auto h = args.size() == 2 ? Number(args[1]) : std::nullopt;
+            if (!w || !h || *w < 200 || *h < 200)
+                throw bad("expected W H, each 200 or more");
+            step.x = static_cast<float>(*w);
+            step.y = static_cast<float>(*h);
+        }
         else if (step.command == "scroll" || step.command == "frames" || step.command == "wait")
         {
             const auto n = args.size() == 1 ? Number(args[0]) : std::nullopt;
@@ -409,6 +419,14 @@ void Automation::Run(const Step& step, HWND window)
     else if (c == "scroll")
     {
         io.AddMouseWheelEvent(0.0f, static_cast<float>(step.number));
+        waitFrames_ = kSettleFrames;
+    }
+    else if (c == "size")
+    {
+        // The client area asked for: the frame and the menu of the OS window come on top.
+        RECT rect{ 0, 0, static_cast<LONG>(step.x), static_cast<LONG>(step.y) };
+        AdjustWindowRectEx(&rect, static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE)), FALSE, static_cast<DWORD>(GetWindowLongPtrW(window, GWL_EXSTYLE)));
+        SetWindowPos(window, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         waitFrames_ = kSettleFrames;
     }
     else if (c == "frames")
