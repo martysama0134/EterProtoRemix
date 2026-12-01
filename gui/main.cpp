@@ -238,7 +238,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         iniPath = eterproto::PathToUtf8(eterproto::gui::Settings::Folder() / L"imgui.ini");
     }
     io.IniFilename = iniPath.empty() ? nullptr : iniPath.c_str();
+    // A removed theme's id becomes its successor's, so the menus show the theme in use.
+    settings.theme = eterproto::gui::FindTheme(settings.theme).id;
     eterproto::gui::ApplyTheme(eterproto::gui::FindTheme(settings.theme));
+    eterproto::gui::ApplyStyleSizes();
     ImGui::GetStyle().ScaleAllSizes(scale);
     eterproto::gui::LoadFonts(io, scale, eterproto::app::FindPalette(settings.theme).font);
     ImGui_ImplWin32_Init(window);

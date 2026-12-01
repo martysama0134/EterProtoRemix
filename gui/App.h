@@ -3,6 +3,7 @@
 #include "ConditionBuilderView.h"
 #include "MassUpdate.h"
 #include "Settings.h"
+#include "Themes.h"
 
 #include "Codepage.h"
 #include "Profiles.h"
@@ -27,7 +28,7 @@
 
 namespace eterproto::gui {
 
-struct Theme;
+
 
 inline constexpr std::size_t kNever = std::numeric_limits<std::size_t>::max();
 
@@ -176,7 +177,7 @@ public:
     bool EditPanelShown() const noexcept { return settings_.editPanel; }
     void ShowEditPanel(bool show);
     // View > Theme and the start screen's swatches: applied at once and remembered in the GUI settings.
-    void UseTheme(const Theme& theme);
+    void UseTheme(const app::Palette& theme);
 
     // Country mode: the folder's country codes (empty: a plain folder) and the one shown as LOCALE_NAME (-1: the root
     // names). Country names are table columns after the proto's own.

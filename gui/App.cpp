@@ -1380,6 +1380,8 @@ void App::DrawMenu()
 
 void App::UseTheme(const Theme& theme)
 {
+    if (theme.font != CurrentTheme().font)
+        RequestFontReload(theme.font);
     ApplyTheme(theme);
     if (settings_.theme == theme.id)
         return;
@@ -2332,7 +2334,7 @@ void App::DrawStart()
         const auto accentWidth = swatch.y * 0.6f;
         // The field sample only when the name leaves room for it (a long name keeps just the accent).
         if (min.x + inset * 3 + textSize.x <= max.x - inset * 2 - accentWidth * 2.5f)
-            draw->AddRectFilled({ max.x - inset * 2 - accentWidth * 2.5f, min.y + inset }, { max.x - inset * 2 - accentWidth, max.y - inset }, ImGui::GetColorU32(Rgb(theme.frame)), 2.0f);
+            draw->AddRectFilled({ max.x - inset * 2 - accentWidth * 2.5f, min.y + inset }, { max.x - inset * 2 - accentWidth, max.y - inset }, ImGui::GetColorU32(Rgb(theme.raised)), 2.0f);
         draw->AddRectFilled({ max.x - inset - accentWidth, min.y + inset }, { max.x - inset, max.y - inset }, ImGui::GetColorU32(Rgb(theme.accent)), 2.0f);
         const auto hovered = ImGui::IsItemHovered();
         if (current || hovered)

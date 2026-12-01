@@ -17,7 +17,8 @@ TEST_CASE("FindPalette maps the ids of removed themes and defaults to Jade Night
     CHECK(std::string(FindPalette("ember").id) == "ember");
     CHECK(std::string(FindPalette("light").id) == "porcelain");
     CHECK(std::string(FindPalette("neonnoir").id) == "neon");
-    CHECK(std::string(FindPalette("dark").id) == "classic");
+    CHECK(std::string(FindPalette("dark").id) == "jade");
+    CHECK(std::string(FindPalette("classic").id) == "classic");
     CHECK(std::string(FindPalette("slate").id) == "jade");
     CHECK(std::string(FindPalette("").id) == "jade");
     CHECK(std::string(Palettes().front().id) == "jade");

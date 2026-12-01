@@ -46,7 +46,8 @@ struct Palette
 };
 
 std::span<const Palette> Palettes();
-// The palette with that id. Ids of removed themes map to their successor (light, neonnoir, dark); others to the first.
+// The palette with that id. Ids of removed themes map to their successor (light, neonnoir; dark, the old default, to
+// the first); other ids to the first.
 const Palette& FindPalette(std::string_view id);
 
 // WCAG contrast ratio (1 to 21) of two colours.

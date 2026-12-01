@@ -55,7 +55,7 @@ const Palette& FindPalette(std::string_view id)
     else if (id == "neonnoir")
         id = "neon";
     else if (id == "dark")
-        id = "classic";
+        id = "jade";   // the old default: most kept it without choosing, so they get the new default
     for (const auto& palette : kPalettes)
         if (id == palette.id)
             return palette;
