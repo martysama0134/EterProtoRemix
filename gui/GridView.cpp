@@ -3,6 +3,7 @@
 #include "App.h"
 #include "CellEdit.h"
 #include "Flags.h"
+#include "Fonts.h"
 #include "Icons.h"
 #include "Statement.h"
 #include "Theme.h"
@@ -25,9 +26,21 @@
 namespace eterproto::gui {
 namespace {
 
-constexpr ImU32 kDirty = IM_COL32(200, 160, 40, 70);
-constexpr ImU32 kAdded = IM_COL32(60, 170, 90, 60);
-constexpr ImU32 kMissing = IM_COL32(200, 80, 80, 35);   // a country name taken from the root names or the Korean name
+// Cell tints in the theme's colours: edited, added, a country name taken from the root names or the Korean name.
+ImU32 DirtyTint()
+{
+    return Col(CurrentTheme().warn, 0.2f);
+}
+
+ImU32 AddedTint()
+{
+    return Col(CurrentTheme().ok, 0.18f);
+}
+
+ImU32 MissingTint()
+{
+    return Col(CurrentTheme().issue, 0.12f);
+}
 constexpr ImU32 kFallbackText = IM_COL32(150, 150, 150, 255);
 
 // Enum, subtype and flags columns: the current cell gets a list arrow at its right end.
@@ -559,6 +572,82 @@ bool BarButton(const char* id, Icon icon, bool enabled, const char* tooltip)
     return pressed && enabled;
 }
 
+// Type cells (ITEM_TYPE, a mob's TYPE) as a pill coloured by kind, flag cells as small outlined chips: the grid reads
+// at a glance. Other cells, NONE and anything without the small font stay plain text.
+void DrawCellText(const ProtoTab& tab, std::size_t column, const std::string& text)
+{
+    auto* const font = SmallFont();
+    const auto* const c = column < tab.proto->columns.size() ? &tab.proto->columns[column] : nullptr;
+    const auto isType = c && c->kind == Kind::Enum && (c->Name() == "ITEM_TYPE" || c->Name() == "TYPE");
+    const auto isFlags = c && c->kind == Kind::Flags;
+    if (!font || text.empty() || (!isType && !isFlags) || text == "NONE" || !FontHasGlyphs(font, text))
+    {
+        if (text == "NONE" && (isType || isFlags))
+            ImGui::TextDisabled("NONE");
+        else
+            ImGui::TextUnformatted(text.c_str());
+        return;
+    }
+    const auto& t = CurrentTheme();
+    auto* const draw = ImGui::GetWindowDrawList();
+    const auto line = ImGui::GetTextLineHeight();
+    const auto at = ImGui::GetCursorScreenPos();
+    const auto pad = std::floor(font->FontSize * 0.5f);
+    const auto top = at.y + 1.0f;
+    const auto bottom = at.y + line - 1.0f;
+    const auto textY = std::floor(at.y + (line - font->FontSize) * 0.5f);
+    const auto width = [&](std::string_view s) { return font->CalcTextSizeA(font->FontSize, FLT_MAX, 0.0f, s.data(), s.data() + s.size()).x; };
+    if (isType)
+    {
+        unsigned colour = t.muted;
+        switch (app::TypeChip(text))
+        {
+        case app::ChipKind::Weapon:
+        case app::ChipKind::Monster:
+            colour = t.c1;
+            break;
+        case app::ChipKind::Armor:
+        case app::ChipKind::Npc:
+            colour = t.c2;
+            break;
+        case app::ChipKind::Use:
+            colour = t.accentText;
+            break;
+        case app::ChipKind::Material:
+        case app::ChipKind::Stone:
+            colour = t.c3;
+            break;
+        case app::ChipKind::None:
+            break;
+        }
+        const auto w = width(text) + pad * 2;
+        draw->AddRectFilled({ at.x, top }, { at.x + w, bottom }, Col(colour, 0.14f), line);
+        draw->AddText(font, font->FontSize, { at.x + pad, textY }, Col(colour), text.c_str());
+        ImGui::Dummy({ w, line });
+        return;
+    }
+    // Flags: "A | B | C" -> one outlined chip each.
+    auto x = at.x;
+    std::string_view rest = text;
+    while (!rest.empty())
+    {
+        const auto bar = rest.find('|');
+        auto token = rest.substr(0, bar);
+        rest = bar == std::string_view::npos ? std::string_view() : rest.substr(bar + 1);
+        while (!token.empty() && token.front() == ' ')
+            token.remove_prefix(1);
+        while (!token.empty() && token.back() == ' ')
+            token.remove_suffix(1);
+        if (token.empty())
+            continue;
+        const auto w = width(token) + pad * 2;
+        draw->AddRect({ x, top }, { x + w, bottom }, Col(t.line), 4.0f);
+        draw->AddText(font, font->FontSize, { x + pad, textY }, Col(t.text2), token.data(), token.data() + token.size());
+        x += w + 4.0f;
+    }
+    ImGui::Dummy({ std::max(0.0f, x - at.x - 4.0f), line });
+}
+
 // Under the grid: new row, delete rows, add or drop the new row, reload from disk.
 void DrawRowBar(App& app, ProtoTab& tab)
 {
@@ -807,7 +896,7 @@ void DrawGrid(App& app, ProtoTab& tab)
             app.Guard([&] { app.NewRow(tab); });
     }
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortMulti
-        | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
+        | ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_PadOuterX;
     const auto columnCount = static_cast<int>(tab.columns.size());
     // The row bar under the grid keeps its line.
     if (columnCount == 0 || !ImGui::BeginTable(("grid_" + proto.name).c_str(), columnCount, flags, { 0.0f, -ImGui::GetFrameHeightWithSpacing() }))
@@ -939,11 +1028,11 @@ void DrawGrid(App& app, ProtoTab& tab)
                 const auto cellMin = ImGui::GetCursorScreenPos();
                 const auto cellWidth = ImGui::GetContentRegionAvail().x;
                 if (added)
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, kAdded);
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, AddedTint());
                 else if (table.Dirty(row, column))
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, kDirty);
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, DirtyTint());
                 else if (fallback)
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, kMissing);
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, MissingTint());
                 if (unknown)
                     Hatch(cellMin, { cellMin.x + cellWidth, cellMin.y + lineHeight });
                 const auto list = current ? ChoicesOf(tab, row, column, choices) : ListKind::None;
@@ -960,6 +1049,13 @@ void DrawGrid(App& app, ProtoTab& tab)
                     ImGui::PushStyleColor(ImGuiCol_HeaderActive, rowSelected);
                     const auto clicked = ImGui::Selectable(label.c_str(), selected, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap | ImGuiSelectableFlags_AllowDoubleClick);
                     ImGui::PopStyleColor(3);
+                    // The selected rows carry the accent on their left edge.
+                    if (selected)
+                    {
+                        const auto x = ImGui::GetCurrentTable()->InnerClipRect.Min.x;
+                        ImGui::GetWindowDrawList()->AddRectFilled({ x, cellMin.y - padding.y }, { x + 3.0f, cellMin.y + lineHeight + padding.y },
+                            Col(CurrentTheme().accent));
+                    }
                     if (clicked)
                     {
                         Click(tab, row);
@@ -1044,7 +1140,7 @@ void DrawGrid(App& app, ProtoTab& tab)
                     ImGui::PopStyleColor();
                 }
                 else
-                    ImGui::TextUnformatted(text.c_str());
+                    DrawCellText(tab, column, text);
                 if (!editing && fallback && !unknown && !hasIssue && ImGui::IsItemHovered())
                     ImGui::SetTooltip(column < tab.proto->columns.size() ? "No name of its own: the Korean NAME, which a pack writes here"
                                                                          : "No name of its own in this country: the root name, else the Korean NAME");
