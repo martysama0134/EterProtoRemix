@@ -132,8 +132,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
   lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
   choice.
-- View > Theme: Jade Night (the default; ink teal and jade), Ember Forge (warm charcoal and orange), Porcelain
-  (light), Neon Noir (violet black, rose and cyan) or Classic (the earlier look). Each has its own font, bundled in
+- View > Theme: Neon Noir (the default; violet black, rose and cyan), Jade Night (ink teal and jade), Ember Forge
+  (warm charcoal and orange), Porcelain Rose and Porcelain Vermilion (light) or Classic (the earlier look). Each has its own font, bundled in
   the exe; Segoe UI draws what a font lacks (Cyrillic, Greek, Arabic) and Malgun Gothic the Korean names. Remembered.
 - The grid shows the type as a coloured pill and each flag as a small chip; the selected rows have an accent bar.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.

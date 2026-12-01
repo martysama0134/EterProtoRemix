@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- **GUI: a new look.** Four themes, each with its own font: **Jade Night** (ink teal and jade, the default),
-  **Ember Forge** (warm charcoal and ember orange), **Porcelain** (light ivory and cobalt) and **Neon Noir** (violet
-  black, rose and cyan); **Classic** keeps the look from before. Slate, Amber, Black and Light are gone: a saved Light
-  opens as Porcelain, the old Neon Noir as the new one, the others as Jade Night.
+- **GUI: a new look.** Five themes, each with its own font: **Neon Noir** (violet black, rose and cyan, the default),
+  **Jade Night** (ink teal and jade), **Ember Forge** (warm charcoal and ember orange), and two light ones,
+  **Porcelain Rose** and **Porcelain Vermilion**; **Classic** keeps the look from before. Slate, Amber, Black and Light
+  are gone: a saved Light opens as Porcelain Rose, the others as Neon Noir.
 - **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans (renamed EterProto Sans in its cut-down
   copy, as its licence asks), Space Grotesk and JetBrains Mono (SIL Open Font License) and Lucide icons (ISC). Segoe UI still draws what a theme's font lacks (Cyrillic, Greek,
   Arabic) and Malgun Gothic the Korean names.

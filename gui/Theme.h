@@ -13,7 +13,7 @@ namespace eterproto::gui {
 using Theme = app::Palette;
 
 std::span<const Theme> Themes();
-// The theme with that id (removed themes map to their successor), else the first (Jade Night).
+// The theme with that id (removed themes map to their successor), else the first (Neon Noir).
 const Theme& FindTheme(std::string_view id);
 // Sets ImGui's colours and the ones below. The font is LoadFonts'.
 void ApplyTheme(const Theme& theme);

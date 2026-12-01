@@ -11,18 +11,19 @@ using eterproto::app::FindPalette;
 using eterproto::app::Palettes;
 using eterproto::app::TypeChip;
 
-TEST_CASE("FindPalette maps the ids of removed themes and defaults to Jade Night")
+TEST_CASE("FindPalette maps the ids of removed themes and defaults to Neon Noir")
 {
     CHECK(std::string(FindPalette("jade").id) == "jade");
     CHECK(std::string(FindPalette("ember").id) == "ember");
     CHECK(std::string(FindPalette("light").id) == "porcelain");
     CHECK(std::string(FindPalette("neonnoir").id) == "neon");
-    CHECK(std::string(FindPalette("dark").id) == "jade");
+    CHECK(std::string(FindPalette("dark").id) == "neon");
     CHECK(std::string(FindPalette("classic").id) == "classic");
-    CHECK(std::string(FindPalette("slate").id) == "jade");
-    CHECK(std::string(FindPalette("").id) == "jade");
-    CHECK(std::string(Palettes().front().id) == "jade");
-    CHECK(Palettes().size() == 5);
+    CHECK(std::string(FindPalette("slate").id) == "neon");
+    CHECK(std::string(FindPalette("").id) == "neon");
+    CHECK(std::string(FindPalette("vermilion").id) == "vermilion");
+    CHECK(std::string(Palettes().front().id) == "neon");
+    CHECK(Palettes().size() == 6);
 }
 
 TEST_CASE("ContrastRatio follows WCAG")

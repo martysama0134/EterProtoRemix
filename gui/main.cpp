@@ -240,6 +240,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     io.IniFilename = iniPath.empty() ? nullptr : iniPath.c_str();
     // A removed theme's id becomes its successor's, so the menus show the theme in use.
     settings.theme = eterproto::gui::FindTheme(settings.theme).id;
+    // Test runs keep one theme whatever the default: the scenarios' coordinates follow its font's text widths.
+    if (automation)
+        settings.theme = "jade";
     eterproto::gui::ApplyTheme(eterproto::gui::FindTheme(settings.theme));
     eterproto::gui::ApplyStyleSizes();
     ImGui::GetStyle().ScaleAllSizes(scale);

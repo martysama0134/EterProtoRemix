@@ -25,30 +25,35 @@ New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
 Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 
 # Start screen cards at y 357: Open folder 335, Open file 578, New workspace 821, Unpack client locales 1065.
-# Look box at x 1030: Jade Night 521, Ember Forge 563, Porcelain 604, Neon Noir 645, Classic 686; Edit cells: In the
-# grid 961 746, + edit panel 1097 746. The layout is in font units: it doesn't move with a theme's font.
+# Look box at x 1030: Neon Noir 521, Jade Night 563, Ember Forge 604, Porcelain Rose 645, Porcelain Vermilion 686,
+# Classic 727 (test runs start in Jade Night, whatever the default); Edit cells: In the grid 961 787, + edit panel
+# 1097 787. The layout is in font units: it doesn't move with a theme's font.
 # File > Close at 65 158; the first recent row at 500 518. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 936 335, profile list at 665 387 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
-move 1030 563
+move 1030 604
 frames 3
-click 1030 563
+click 1030 604
 frames 5
 shot {WORK}\1-ember.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-ember.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x12 -or $p.G -ne 0x10 -or $p.B -ne 0x0e) { exit 1 }"
-click 1030 604
+click 1030 645
 frames 5
 shot {WORK}\1-porcelain.png
-exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-porcelain.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf4 -or $p.G -ne 0xf2 -or $p.B -ne 0xed) { exit 1 }"
-click 1030 645
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-porcelain.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf5 -or $p.G -ne 0xf2 -or $p.B -ne 0xf0) { exit 1 }"
+click 1030 686
+frames 5
+shot {WORK}\1-vermilion.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-vermilion.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf4 -or $p.G -ne 0xf1 -or $p.B -ne 0xea) { exit 1 }"
+click 1030 521
 frames 5
 shot {WORK}\1-neon.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-neon.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x10 -or $p.G -ne 0x0c -or $p.B -ne 0x16) { exit 1 }"
-click 1030 521
+click 1030 563
 frames 5
-click 1097 746
+click 1097 787
 frames 5
 pick {WORK}\ws
 click 335 357
