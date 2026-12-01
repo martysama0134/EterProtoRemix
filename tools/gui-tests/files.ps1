@@ -104,12 +104,12 @@ exec cmd /c findstr /c:"Spada+0" "{WORK}\names\item_names.txt.bak-*" && exit 1 |
 close
 '@
 
-# Ctrl+E shows the edit panel; its X at (1372, 127) when no row is picked.
+# Ctrl+E shows the edit panel; its X at (1372, 168) when no row is picked.
 Run-Steps 'panel' (Join-Path $work 'panel') @'
 frames 20
 key ctrl+e
 frames 10
-click 1372 127
+click 1372 168
 frames 10
 shot {WORK}\6-panel-hidden.png
 key ctrl+e
@@ -144,12 +144,12 @@ frames 20
 pick {WORK}\reload\item.bin
 click 20 11
 frames 5
-click 65 58
+click 65 63
 frames 40
 exec cmd /c copy /y "{WORK}\spada\bin\item_proto" "{WORK}\reload\item.bin"
 click 20 11
 frames 5
-click 65 138
+click 65 151
 frames 40
 shot {WORK}\11-binary-reloaded.png
 key ctrl+s
@@ -177,7 +177,7 @@ exec findstr /b /c:"VNUM" "{WORK}\mixed\mob_proto.txt"
 close
 '@
 
-# File > Close (at 65 158) with an edit asks first (Discard 699 459), then leaves nothing open: the mob dropped next from
+# File > Close (at 65 173) with an edit asks first (Discard 699 459), then leaves nothing open: the mob dropped next from
 # the same folder opens by itself, so Save all writes only its files.
 Run-Steps 'close' $null @'
 frames 20
@@ -185,15 +185,15 @@ key ctrl+e
 frames 5
 drop {WORK}\close\item_proto_x
 frames 30
-move 30 178
+move 30 227
 frames 3
-click 30 178
+click 30 227
 frames 10
-click 1123 369
+click 1124 502
 frames 5
 click 20 11
 frames 5
-click 65 158
+click 65 173
 frames 10
 shot {WORK}\14-close-unsaved.png
 click 699 459
@@ -208,19 +208,19 @@ exec cmd /c if exist "{WORK}\close\item_proto.txt" exit 1
 close
 '@
 
-# Mass update (Ctrl+M) starts on GOLD for items; its Examples list (combo at 980 274) fills the statement: the item level
-# one (at 600 407) lowers the level 30 requirement of item 290 to 25. Apply at 259 367.
+# Mass update (Ctrl+M) starts on GOLD for items; its Examples list (combo at 980 289) fills the statement: the item level
+# one (at 600 433) lowers the level 30 requirement of item 290 to 25. Apply at 273 391.
 Run-Steps 'examples' (Join-Path $work 'examples') @'
 frames 20
 key ctrl+m
 frames 20
 shot {WORK}\16-mass-update-gold.png
-click 980 274
+click 980 289
 frames 10
 shot {WORK}\17-examples.png
-click 600 407
+click 600 433
 frames 20
-click 259 367
+click 273 391
 frames 10
 key ctrl+shift+s
 frames 30
@@ -229,28 +229,28 @@ exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WORK}\examp
 close
 '@
 
-# Mass update's Where... (1124 274) opens the builder at the mouse: its value field 915 313, Add to WHERE 1158 313. The
+# Mass update's Where... (1134 289) opens the builder at the mouse: its value field 915 331, Add to WHERE 1158 331. The
 # vnum = 290 it adds limits GOLD * 1.3 to item 290 (15000 -> 19500); item 11 keeps 100.
 Run-Steps 'mass-where' $massWhere @'
 frames 20
 key ctrl+m
 frames 20
-move 1124 274
+move 1134 289
 frames 3
-click 1124 274
+click 1134 289
 frames 10
-move 915 313
+move 915 331
 frames 3
-click 915 313
+click 915 331
 frames 5
 type 290
 frames 5
-move 1158 313
+move 1158 331
 frames 3
-click 1158 313
+click 1158 331
 frames 20
 shot {WORK}\18-mass-where.png
-click 259 367
+click 273 391
 frames 10
 key ctrl+shift+s
 frames 30

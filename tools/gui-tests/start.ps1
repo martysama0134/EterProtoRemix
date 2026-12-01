@@ -28,7 +28,7 @@ Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 # Look box at x 1030: Jade Night 521, Ember Forge 563, Porcelain 604, Neon Noir 645, Classic 686; Edit cells: In the
 # grid 961 746, + edit panel 1097 746. The layout is in font units: it doesn't move with a theme's font.
 # File > Close at 65 158; the first recent row at 500 518. Tools: Pack at 170 78, Export SQL at 170 98.
-# New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
+# New workspace form: Browse at 936 335, profile list at 665 387 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
@@ -83,9 +83,9 @@ exec findstr /b /c:"INSERT INTO" "{WORK}\ws\mob_proto.sql"
 key ctrl+n
 frames 10
 pick {WORK}\new
-click 940 347
+click 936 335
 frames 5
-click 665 393
+click 665 387
 frames 10
 click 460 460
 frames 10

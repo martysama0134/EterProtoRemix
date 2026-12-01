@@ -27,9 +27,9 @@ function Run-Steps([string]$name, [string]$ws, [string]$steps) {
     if ($LASTEXITCODE) { throw "$name failed (exit $LASTEXITCODE); see $script.log" }
 }
 
-# Country combo at (833, 11); its list: (root) 38, de 58, it 78. Rows: vnum 10 at y 178, 11 at 198, 12 at 218.
-# Edit panel: the country's locale_name field at (1225, 237), "Use fallback" under it at (1120, 261).
-# Save all: ctrl+shift+s. View menu at (95, 11): All countries at (130, 53).
+# Country combo at (830, 11); its list: (root) 38, de 66, it 88. Rows: vnum 10 at y 227, 11 at 249, 12 at 271.
+# Edit panel: the country's locale_name field at (1225, 349), "Use fallback" under it at (1120, 375).
+# Save all: ctrl+shift+s. View menu at (95, 11): All countries at (130, 85); missing names at (1128, 102).
 New-Item -ItemType Directory -Force $work | Out-Null
 
 $ws = Join-Path $work 'edit'
@@ -38,36 +38,36 @@ Run-Steps 'edit' $ws @'
 frames 20
 key ctrl+e
 frames 5
-click 833 11
+click 830 11
 frames 5
-click 830 78
+click 830 88
 frames 10
 shot {WORK}\1-it-picked.png
-move 30 178
+move 30 227
 frames 3
-click 30 178
+click 30 227
 frames 10
-dclick 1225 237
+dclick 1225 349
 frames 3
 key ctrl+a
 type Spada+0
 frames 3
-click 30 218
+click 30 271
 frames 10
-click 833 11
+click 830 11
 frames 5
-click 830 58
+click 830 66
 frames 10
-move 30 178
+move 30 227
 frames 3
-click 30 178
+click 30 227
 frames 10
-dclick 1225 237
+dclick 1225 349
 frames 3
 key ctrl+a
 type Schwert+0
 frames 3
-click 30 218
+click 30 271
 frames 10
 shot {WORK}\2-de-edited.png
 key ctrl+shift+s
@@ -87,35 +87,35 @@ Run-Steps 'undo' $ws @'
 frames 20
 key ctrl+e
 frames 5
-click 833 11
+click 830 11
 frames 5
-click 830 78
+click 830 88
 frames 10
-move 30 198
+move 30 249
 frames 3
-click 30 198
+click 30 249
 frames 10
-dclick 1225 237
+dclick 1225 349
 frames 3
 key ctrl+a
 type Spada+1
 frames 3
-click 30 218
+click 30 271
 frames 10
-click 833 11
+click 830 11
 frames 5
-click 830 58
+click 830 66
 frames 10
-move 30 198
+move 30 249
 frames 3
-click 30 198
+click 30 249
 frames 10
-dclick 1225 237
+dclick 1225 349
 frames 3
 key ctrl+a
 type Schwert+1
 frames 3
-click 30 218
+click 30 271
 frames 10
 key ctrl+z
 frames 5
@@ -135,16 +135,16 @@ Run-Steps 'fallback' $ws @'
 frames 20
 key ctrl+e
 frames 5
-click 833 11
+click 830 11
 frames 5
-click 830 58
+click 830 66
 frames 10
-move 30 218
+move 30 271
 frames 3
-click 30 218
+click 30 271
 frames 10
 shot {WORK}\5-de-row12.png
-click 1120 261
+click 1120 375
 frames 10
 shot {WORK}\6-use-fallback.png
 key ctrl+shift+s
@@ -153,23 +153,23 @@ exec powershell -NoProfile -Command "if (Select-String -Path '{WS}\de\item_names
 exec powershell -NoProfile -Command "if (-not (Select-String -Path '{WS}\de\item_names.txt' -Pattern '^13\t' -Quiet)) { exit 1 }"
 click 95 11
 frames 5
-click 130 53
+click 130 85
 frames 10
 shot {WORK}\7-all-countries.png
-click 948 67
+click 1128 102
 frames 10
 shot {WORK}\8-missing-only.png
 close
 '@
 
-# Tools menu at (139, 11): Pack all countries at (170, 58). Unsaved-changes prompt: Save 563, Discard 699, Cancel 835 at y 459.
+# Tools menu at (139, 11): Pack all countries at (170, 63). Unsaved-changes prompt: Save 563, Discard 699, Cancel 835 at y 459.
 $ws = Join-Path $work 'pack'
 Seed $ws
 Run-Steps 'pack' $ws @'
 frames 20
 click 139 11
 frames 5
-click 170 58
+click 170 63
 frames 60
 shot {WORK}\9-packed.png
 key enter
@@ -186,24 +186,24 @@ Run-Steps 'pack-unsaved' $ws @'
 frames 20
 key ctrl+e
 frames 5
-click 833 11
+click 830 11
 frames 5
-click 830 58
+click 830 66
 frames 10
-move 30 178
+move 30 227
 frames 3
-click 30 178
+click 30 227
 frames 10
-dclick 1225 237
+dclick 1225 349
 frames 3
 key ctrl+a
 type Schwert+0
 frames 3
-click 30 218
+click 30 271
 frames 10
 click 139 11
 frames 5
-click 170 58
+click 170 63
 frames 10
 shot {WORK}\10-pack-asks.png
 click 835 459
@@ -211,7 +211,7 @@ frames 10
 exec cmd /c if exist "{WS}\de\item_proto" exit 1
 click 139 11
 frames 5
-click 170 58
+click 170 63
 frames 10
 click 563 459
 frames 60
@@ -223,7 +223,7 @@ exec cmd /c if not exist "{WS}\de\item_proto" exit 1
 close
 '@
 
-# File menu at (20, 11): Unpack client locales... at (80, 98). The "pick" steps answer its two folder dialogs; the
+# File menu at (20, 11): Unpack client locales... at (80, 129). The "pick" steps answer its two folder dialogs; the
 # preview dialog takes Enter (Convert) and Escape (Cancel).
 $ws = Join-Path $work 'source'
 Seed $ws
@@ -238,7 +238,7 @@ pick {WORK}\client
 pick {WORK}\import
 click 20 11
 frames 5
-click 80 118
+click 80 129
 frames 40
 shot {WORK}\12-import-preview.png
 key enter
@@ -256,7 +256,7 @@ pick {WORK}\client
 pick {WORK}\import-cancel
 click 20 11
 frames 5
-click 80 118
+click 80 129
 frames 40
 key escape
 frames 10
@@ -269,7 +269,7 @@ pick {WORK}\client
 pick {WORK}\import-other
 click 20 11
 frames 5
-click 80 118
+click 80 129
 frames 40
 shot {WORK}\14-import-other-profile.png
 key enter
@@ -279,22 +279,22 @@ exec findstr r207 "{WORK}\import-other\eterproto.json"
 close
 '@
 
-# Tools (139, 11) > Add language... (170, 143): the search "fr" leaves French as the first button (480, 351); Add
-# (515, 502) creates fr\ with header-only names files and reopens the folder on fr.
+# Tools (139, 11) > Add language... (170, 157): the search "fr" leaves French as the first button (480, 338); Add
+# (515, 511) creates fr\ with header-only names files and reopens the folder on fr.
 $ws = Join-Path $work 'addlang'
 Seed $ws
 Run-Steps 'addlang' $ws @'
 frames 30
 click 139 11
 frames 5
-click 170 143
+click 170 157
 frames 10
 type fr
 frames 10
-click 480 351
+click 480 338
 frames 5
 shot {WORK}\14a-add-language.png
-click 515 502
+click 515 511
 frames 40
 shot {WORK}\14a-added.png
 exec cmd /c if not exist "{WS}\fr\item_names.txt" exit 1
@@ -313,7 +313,7 @@ pick {WORK}\clientpack
 pick {WORK}\import-pack
 click 20 11
 frames 5
-click 80 118
+click 80 129
 frames 40
 shot {WORK}\14b-import-pack.png
 key enter
@@ -341,7 +341,7 @@ foreach ($name in 'open-client', 'open-country') {
     if (Select-String -Path (Join-Path $work "$name.txt.log") -Pattern 'app error' -Quiet) { throw "${name}: the app showed an error (see $name.txt.log)" }
 }
 
-# "countries_out": Tools (139, 11) > Pack all countries (170, 58) writes into the client's <pack>\locale\<country>.
+# "countries_out": Tools (139, 11) > Pack all countries (170, 63) writes into the client's <pack>\locale\<country>.
 $ws = Join-Path $work 'packout'
 Seed $ws
 Set-Content -Encoding ascii (Join-Path $ws 'eterproto.json') '{"schema": "r156", "countries_out": "client/mypack/locale"}'
@@ -349,7 +349,7 @@ Run-Steps 'packout' $ws @'
 frames 20
 click 139 11
 frames 5
-click 170 58
+click 170 63
 frames 40
 shot {WORK}\14c-packout.png
 key escape
@@ -359,8 +359,8 @@ exec cmd /c if exist "{WS}\de\item_proto" exit 1
 close
 '@
 
-# Search box at (180, 67) also finds the picked country's names: de's 10 is renamed Schwert+0 here, and only the
-# search can bring that row to the top (y 138) for "Use fallback".
+# Search box at (180, 102) also finds the picked country's names: de's 10 is renamed Schwert+0 here, and only the
+# search can bring that row to the top (y 183) for "Use fallback".
 $ws = Join-Path $work 'search'
 Seed $ws
 $deNames = Join-Path $ws 'de\item_names.txt'
@@ -370,20 +370,20 @@ Run-Steps 'search' $ws @'
 frames 20
 key ctrl+e
 frames 5
-click 833 11
+click 830 11
 frames 5
-click 830 58
+click 830 66
 frames 10
-click 180 67
+click 180 102
 frames 3
 type Schwert
 frames 20
 shot {WORK}\15-search-country.png
-move 30 138
+move 30 183
 frames 3
-click 30 138
+click 30 183
 frames 10
-click 1120 261
+click 1120 375
 frames 10
 key ctrl+shift+s
 frames 20
@@ -403,7 +403,7 @@ pick {WORK}\client
 pick {WORK}\import-custom
 click 20 11
 frames 5
-click 80 118
+click 80 129
 frames 40
 key enter
 frames 60

@@ -24,47 +24,47 @@ function Run-Steps([string]$name, [string]$steps) {
     if ($LASTEXITCODE) { throw "$name failed (exit $LASTEXITCODE); see $script.log" }
 }
 
-# Profile combo at (1040, 10); its list: my-custom 38, r156 58, r199 78, r207 98.
+# Profile combo at (1025, 11); its list: my-custom 41, r156 63, r199 85, r207 107.
 # Unsaved-changes prompt: Save 563, Discard 699, Cancel 835 at y 459.
 Run-Steps 'switch' @"
 frames 20
 key ctrl+e
 frames 5
 shot {WORK}\1-default.png
-click 1040 10
+click 1025 11
 frames 5
 shot {WORK}\1b-profile-list.png
-click 980 38
+click 980 41
 frames 30
 shot {WORK}\2-my-custom.png
 exec findstr my-custom "{CONFIG}"
-click 1040 10
+click 1025 11
 frames 5
-click 980 98
+click 980 107
 frames 10
 shot {WORK}\3-r207-convert-prompt.png
 key escape
 frames 5
 exec findstr my-custom "{CONFIG}"
 exec cmd /c if exist "$ws\item_proto.txt.bak-*" exit 1
-move 30 178
+move 30 227
 frames 3
-click 30 178
+click 30 227
 frames 10
-click 1123 369
+click 1124 502
 frames 5
-click 1040 10
+click 1025 11
 frames 5
-click 980 58
+click 980 63
 frames 10
 shot {WORK}\4-unsaved-prompt.png
 key escape
 frames 5
 exec findstr my-custom "{CONFIG}"
 exec attrib +r "{CONFIG}"
-click 1040 10
+click 1025 11
 frames 5
-click 980 58
+click 980 63
 frames 10
 click 699 459
 frames 10
@@ -84,7 +84,7 @@ close
 '@
 
 # Converting: a profile whose columns differ offers to convert the txt files; Convert writes them (with .bak copies),
-# saves "schema" and reloads. Fresh r156 folder, so the list is r156 38, r199 58, r207 78; Convert at (412, 581).
+# saves "schema" and reloads. Fresh r156 folder, so the list is r156 41, r199 63, r207 85; Convert at (408, 600).
 $convert = Join-Path $work 'convert'
 New-Item -ItemType Directory -Force $convert | Out-Null
 Copy-Item (Join-Path $repo 'golden\r156\input\*.txt') $convert
@@ -92,12 +92,12 @@ $ws = $convert
 $config = Join-Path $convert 'eterproto.json'
 Run-Steps 'convert' @"
 frames 20
-click 1040 10
+click 1025 11
 frames 5
-click 980 58
+click 980 63
 frames 30
 shot {WORK}\9-convert-prompt.png
-click 412 581
+click 408 600
 frames 60
 shot {WORK}\10-converted.png
 exec findstr r199 "{CONFIG}"
@@ -135,9 +135,9 @@ if ($mobSample -and $itemSample) {
     Run-Steps 'v24' @'
 frames 20
 shot {WORK}\7-v24-item.png
-move 170 41
+move 292 58
 frames 3
-click 170 41
+click 292 58
 frames 10
 shot {WORK}\8-v24-mob.png
 close
