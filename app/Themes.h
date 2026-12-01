@@ -46,7 +46,7 @@ struct Palette
 };
 
 std::span<const Palette> Palettes();
-// The palette with that id. Ids of removed themes map to their successor (light, neonnoir; dark, the old default, to
+// The palette with that id. Ids of removed themes map to their successor (light to vermilion, neonnoir; dark, the old default, to
 // the first, the new default); other ids to the first.
 const Palette& FindPalette(std::string_view id);
 
