@@ -72,3 +72,21 @@ TEST_CASE("TypeChip groups item and mob types")
     CHECK(TypeChip("PC") == ChipKind::None);
     CHECK(TypeChip("") == ChipKind::None);
 }
+
+TEST_CASE("Auto follows the system: Neon Noir when dark, Porcelain Rose when light")
+{
+    using eterproto::app::NormalizeThemeId;
+    using eterproto::app::ResolveTheme;
+    CHECK(std::string(ResolveTheme("auto", false).id) == "neon");
+    CHECK(std::string(ResolveTheme("auto", true).id) == "porcelain");
+    CHECK(std::string(ResolveTheme("ember", true).id) == "ember");
+    CHECK(std::string(ResolveTheme("light", false).id) == "vermilion");
+    // Kept in the settings: auto stays; the old default, empty and unknown ids become auto; removed themes their successor.
+    CHECK(NormalizeThemeId("auto") == "auto");
+    CHECK(NormalizeThemeId("dark") == "auto");
+    CHECK(NormalizeThemeId("") == "auto");
+    CHECK(NormalizeThemeId("slate") == "auto");
+    CHECK(NormalizeThemeId("light") == "vermilion");
+    CHECK(NormalizeThemeId("neonnoir") == "neon");
+    CHECK(NormalizeThemeId("jade") == "jade");
+}

@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include <windows.h>
+
 namespace eterproto::gui {
 namespace {
 
@@ -21,6 +23,15 @@ void ApplyClassic(const Theme& theme)
     c[ImGuiCol_ScrollbarGrabActive] = Accent(0.9f);
 }
 
+}
+
+bool SystemPrefersLight()
+{
+    DWORD light = 0;
+    DWORD size = sizeof light;
+    const auto status = RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
+        RRF_RT_REG_DWORD, nullptr, &light, &size);
+    return status == ERROR_SUCCESS && light != 0;
 }
 
 ImVec4 Rgb(unsigned rgb, float alpha)

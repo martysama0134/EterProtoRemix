@@ -1337,9 +1337,13 @@ void App::DrawMenu()
             ShowAllCountries(all);
         if (ImGui::BeginMenu("Theme"))
         {
+            if (ImGui::MenuItem("Auto (follows Windows)", nullptr, settings_.theme == app::kAutoTheme))
+                UseTheme(app::kAutoTheme);
+            ImGui::SetItemTooltip("Neon Noir when Windows apps are dark, Porcelain Rose when they are light");
+            ImGui::Separator();
             for (const auto& theme : Themes())
                 if (ImGui::MenuItem(theme.label, nullptr, settings_.theme == theme.id))
-                    UseTheme(theme);
+                    UseTheme(theme.id);
             ImGui::EndMenu();
         }
         ImGui::EndMenu();
@@ -1388,15 +1392,22 @@ void App::DrawMenu()
     ImGui::EndMenuBar();
 }
 
-void App::UseTheme(const Theme& theme)
+void App::UseTheme(std::string_view id)
 {
+    const auto& theme = app::ResolveTheme(id, SystemPrefersLight());
     if (theme.font != CurrentTheme().font)
         RequestFontReload(theme.font);
     ApplyTheme(theme);
-    if (settings_.theme == theme.id)
+    if (settings_.theme == id)
         return;
-    settings_.theme = theme.id;
+    settings_.theme = std::string(id);
     settings_.Save();
+}
+
+void App::FollowSystemTheme()
+{
+    if (settings_.theme == app::kAutoTheme)
+        UseTheme(app::kAutoTheme);
 }
 
 void App::ShowEditPanel(bool show)
@@ -2200,7 +2211,7 @@ void App::DrawStart()
 
     // The band across the window under the menu, in the theme's two band colours.
     const auto bandTop = origin.y - style.WindowPadding.y;
-    const auto bandBottom = bandTop + em * 14;
+    const auto bandBottom = bandTop + em * 12.5f;
     {
         const auto* const viewport = ImGui::GetMainViewport();
         draw->PushClipRect({ viewport->WorkPos.x, menuBottom }, { viewport->WorkPos.x + viewport->WorkSize.x, viewport->WorkPos.y + viewport->WorkSize.y });
@@ -2400,26 +2411,42 @@ void App::DrawStart()
     const auto sideLeft = left + recentWidth + columnGap;
     text(label, { sideLeft, lowTop }, t.muted, "LOOK");
     const auto boxPad = em * 0.875f;
-    const auto rowHeight = em * 2.2f;
-    const auto rowGap = em * 0.375f;
-    const auto themes = Themes();
-    const auto boxHeight = boxPad * 2 + static_cast<float>(themes.size()) * (rowHeight + rowGap) + em * 0.25f + label->FontSize + em * 0.5f
+    const auto rowHeight = em * 2.0f;
+    const auto rowGap = em * 0.3125f;
+    // Auto first (Neon Noir's ground and accent beside Porcelain Rose's ground), then each theme.
+    struct Choice
+    {
+        std::string_view id;
+        const char* label;
+        unsigned colours[3];
+    };
+    std::vector<Choice> choices;
+    {
+        const auto& dark = app::FindPalette("neon");
+        const auto& light = app::FindPalette("porcelain");
+        choices.push_back({ app::kAutoTheme, "Auto (system)", { dark.bg, dark.accent, light.bg } });
+    }
+    for (const auto& theme : Themes())
+        choices.push_back({ theme.id, theme.label, { theme.bg, theme.accent, theme.gold } });
+    const auto boxHeight = boxPad * 2 + static_cast<float>(choices.size()) * (rowHeight + rowGap) + em * 0.25f + label->FontSize + em * 0.5f
         + ImGui::GetFrameHeight() + em * 0.4f;
     const ImVec2 boxMin{ sideLeft, listTop };
     draw->AddRectFilled(boxMin, { boxMin.x + sideWidth, boxMin.y + boxHeight }, Col(t.panel), rounding);
     draw->AddRect(boxMin, { boxMin.x + sideWidth, boxMin.y + boxHeight }, Col(t.line), rounding);
     auto y = boxMin.y + boxPad;
     const auto rowWidth = sideWidth - boxPad * 2;
-    for (const auto& theme : themes)
+    for (const auto& choice : choices)
     {
         const ImVec2 min{ boxMin.x + boxPad, y };
         const ImVec2 max{ min.x + rowWidth, y + rowHeight };
         ImGui::SetCursorScreenPos(min);
-        ImGui::PushID(theme.id);
+        ImGui::PushID(choice.id.data(), choice.id.data() + choice.id.size());
         if (ImGui::InvisibleButton("##theme", { rowWidth, rowHeight }))
-            UseTheme(theme);
+            UseTheme(choice.id);
+        if (choice.id == app::kAutoTheme)
+            ImGui::SetItemTooltip("Follows Windows: Neon Noir when apps are dark, Porcelain Rose when they are light");
         ImGui::PopID();
-        const auto current = settings_.theme == theme.id;
+        const auto current = settings_.theme == choice.id;
         const auto hovered = ImGui::IsItemHovered();
         if (current)
             draw->AddRectFilled(min, max, Col(t.accent, 0.14f), em * 0.5f);
@@ -2429,7 +2456,7 @@ void App::DrawStart()
         // Its ground, accent and highlight side by side.
         const auto swatch = em;
         const ImVec2 swatchMin{ min.x + em * 0.625f, min.y + (rowHeight - em * 1.4f) * 0.5f };
-        const unsigned colours[] = { theme.bg, theme.accent, theme.gold };
+        const auto& colours = choice.colours;
         for (int k = 0; k < 3; ++k)
         {
             const ImVec2 a{ swatchMin.x + swatch * static_cast<float>(k), swatchMin.y };
@@ -2437,7 +2464,7 @@ void App::DrawStart()
                 k == 0 ? ImDrawFlags_RoundCornersLeft : k == 2 ? ImDrawFlags_RoundCornersRight : ImDrawFlags_RoundCornersNone);
         }
         draw->AddRect(swatchMin, { swatchMin.x + swatch * 3, swatchMin.y + em * 1.4f }, Col(t.line), em * 0.375f);
-        text(body, { swatchMin.x + swatch * 3 + em * 0.75f, min.y + (rowHeight - body->FontSize) * 0.5f }, t.text, theme.label);
+        text(body, { swatchMin.x + swatch * 3 + em * 0.75f, min.y + (rowHeight - body->FontSize) * 0.5f }, t.text, choice.label);
         if (current)
         {
             const auto* const check = IconGlyph(Icon::Check);

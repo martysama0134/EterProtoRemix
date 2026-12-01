@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace eterproto::app {
@@ -49,6 +50,14 @@ std::span<const Palette> Palettes();
 // The palette with that id. Ids of removed themes map to their successor (light to vermilion, neonnoir; dark, the old default, to
 // the first, the new default); other ids to the first.
 const Palette& FindPalette(std::string_view id);
+
+// "auto": the theme follows Windows' light / dark setting for apps.
+inline constexpr std::string_view kAutoTheme = "auto";
+// The id to keep in the settings: auto as is; dark (the old default), empty and unknown ids become auto; removed themes
+// their successor.
+std::string NormalizeThemeId(std::string_view id);
+// The palette a settings id stands for: auto is Neon Noir on a dark system, Porcelain Rose on a light one.
+const Palette& ResolveTheme(std::string_view id, bool systemLight);
 
 // WCAG contrast ratio (1 to 21) of two colours.
 double ContrastRatio(unsigned a, unsigned b);

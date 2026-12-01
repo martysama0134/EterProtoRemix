@@ -29,6 +29,7 @@ ID3D11DeviceContext* g_context = nullptr;
 IDXGISwapChain* g_swapChain = nullptr;
 ID3D11RenderTargetView* g_target = nullptr;
 bool g_occluded = false;
+bool g_systemThemeChanged = false;   // Windows switched light / dark (WM_SETTINGCHANGE "ImmersiveColorSet")
 UINT g_resizeWidth = 0;
 UINT g_resizeHeight = 0;
 eterproto::gui::App* g_app = nullptr;
@@ -136,6 +137,10 @@ LRESULT WINAPI WndProc(HWND window, UINT msg, WPARAM wParam, LPARAM lParam)
         DragFinish(drop);
         return 0;
     }
+    case WM_SETTINGCHANGE:
+        if (lParam && lstrcmpW(reinterpret_cast<LPCWSTR>(lParam), L"ImmersiveColorSet") == 0)
+            g_systemThemeChanged = true;
+        break;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -238,15 +243,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         iniPath = eterproto::PathToUtf8(eterproto::gui::Settings::Folder() / L"imgui.ini");
     }
     io.IniFilename = iniPath.empty() ? nullptr : iniPath.c_str();
-    // A removed theme's id becomes its successor's, so the menus show the theme in use.
-    settings.theme = eterproto::gui::FindTheme(settings.theme).id;
+    // A removed theme's id becomes its successor's (the old default auto), so the menus show the theme in use.
+    settings.theme = eterproto::app::NormalizeThemeId(settings.theme);
     // Test runs keep one theme whatever the default: the scenarios' coordinates follow its font's text widths.
     if (automation)
         settings.theme = "jade";
-    eterproto::gui::ApplyTheme(eterproto::gui::FindTheme(settings.theme));
+    const auto& theme = eterproto::app::ResolveTheme(settings.theme, eterproto::gui::SystemPrefersLight());
+    eterproto::gui::ApplyTheme(theme);
     eterproto::gui::ApplyStyleSizes();
     ImGui::GetStyle().ScaleAllSizes(scale);
-    eterproto::gui::LoadFonts(io, scale, eterproto::app::FindPalette(settings.theme).font);
+    eterproto::gui::LoadFonts(io, scale, theme.font);
     ImGui_ImplWin32_Init(window);
     ImGui_ImplDX11_Init(g_device, g_context);
 
@@ -288,6 +294,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
 
             if (automation)
                 automation->BeforeFrame(window);
+            if (g_systemThemeChanged)
+            {
+                g_systemThemeChanged = false;
+                app.FollowSystemTheme();
+            }
             // A theme with another font: new atlas, and the renderer makes its texture again in NewFrame.
             if (eterproto::gui::ReloadFontsIfRequested(io))
                 ImGui_ImplDX11_InvalidateDeviceObjects();

@@ -66,6 +66,24 @@ const Palette& FindPalette(std::string_view id)
     return kPalettes[0];
 }
 
+std::string NormalizeThemeId(std::string_view id)
+{
+    if (id == kAutoTheme || id == "dark")
+        return std::string(kAutoTheme);
+    const auto& palette = FindPalette(id);
+    // FindPalette's fallback for an unknown id: such a setting gets the default, auto.
+    if (palette.id != id && id != "light" && id != "neonnoir")
+        return std::string(kAutoTheme);
+    return palette.id;
+}
+
+const Palette& ResolveTheme(std::string_view id, bool systemLight)
+{
+    if (id == kAutoTheme)
+        return FindPalette(systemLight ? "porcelain" : "neon");
+    return FindPalette(id);
+}
+
 double ContrastRatio(unsigned a, unsigned b)
 {
     const auto la = Luminance(a);

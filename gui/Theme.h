@@ -29,6 +29,9 @@ ImVec4 IssueTextColour();
 // Text set apart without meaning trouble: the builder's LEVEL, active controls.
 ImVec4 AccentTextColour();
 
+// Windows' "apps use light theme" (Settings > Personalization > Colors); false when it can't be read.
+bool SystemPrefersLight();
+
 ImVec4 Rgb(unsigned rgb, float alpha = 1.0f);
 ImU32 Col(unsigned rgb, float alpha = 1.0f);
 

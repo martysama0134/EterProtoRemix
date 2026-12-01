@@ -1,7 +1,8 @@
 # GUI start screen, recent list, Tools > Pack / Export SQL and File > New workspace, run hidden through tools/gui-test.ps1
 # (no real input, focus or user settings).
 #   .\tools\gui-tests\start.ps1 [-Release] [-Keep]
-# Checks: a theme swatch on the start screen switches the colours at once (and the font, between frames); the start screen's edit choice turns the edit panel on; its Open folder button opens a folder; after File > Close the folder is in the recent list and a
+# Checks: a theme on the start screen switches the colours at once (and the font, between frames), Auto to the one
+# Windows asks for (dark: Neon Noir, light: Porcelain Rose); the start screen's edit choice turns the edit panel on; its Open folder button opens a folder; after File > Close the folder is in the recent list and a
 # click there opens it again; Tools > Pack writes item_proto / mob_proto and Tools > Export SQL the .sql files; Ctrl+N
 # makes a workspace of another profile (r207) with empty txt files, Insert adds a row, Save and Ctrl+P
 # write it. Coordinates are for the default 1400x860 window.
@@ -24,39 +25,43 @@ function Run-Steps([string]$name, [string]$folder, [string]$steps) {
 New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
 Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 
-# Start screen cards at y 357: Open folder 335, Open file 578, New workspace 821, Unpack client locales 1065.
-# Look box at x 1030: Neon Noir 521, Jade Night 563, Ember Forge 604, Porcelain Vermilion 645, Porcelain Rose 686,
-# Classic 727 (test runs start in Jade Night, whatever the default); Edit cells: In the grid 961 787, + edit panel
-# 1097 787. The layout is in font units: it doesn't move with a theme's font.
-# File > Close at 65 158; the first recent row at 500 518. Tools: Pack at 170 78, Export SQL at 170 98.
+# Start screen cards at y 333: Open folder 335, Open file 578, New workspace 821, Unpack client locales 1065.
+# Look box at x 1030: Auto 498, Neon Noir 535, Jade Night 572, Ember Forge 609, Porcelain Vermilion 646, Porcelain
+# Rose 683, Classic 720 (test runs start in Jade Night, whatever the default); Edit cells: In the grid 961 778, + edit
+# panel 1097 778. The layout is in font units: it doesn't move with a theme's font.
+# File > Close at 65 158; the first recent row at 500 494. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 936 335, profile list at 665 387 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
-move 1030 604
+move 1030 609
 frames 3
-click 1030 604
+click 1030 609
 frames 5
 shot {WORK}\1-ember.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-ember.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x12 -or $p.G -ne 0x10 -or $p.B -ne 0x0e) { exit 1 }"
-click 1030 645
+click 1030 646
 frames 5
 shot {WORK}\1-vermilion.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-vermilion.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf4 -or $p.G -ne 0xf1 -or $p.B -ne 0xea) { exit 1 }"
-click 1030 686
+click 1030 683
 frames 5
 shot {WORK}\1-porcelain.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-porcelain.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf5 -or $p.G -ne 0xf2 -or $p.B -ne 0xf0) { exit 1 }"
-click 1030 521
+click 1030 535
 frames 5
 shot {WORK}\1-neon.png
 exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-neon.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x10 -or $p.G -ne 0x0c -or $p.B -ne 0x16) { exit 1 }"
-click 1030 563
+click 1030 498
 frames 5
-click 1097 787
+shot {WORK}\1-auto.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-auto.png'); $p = $b.GetPixel(5, 600); $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).AppsUseLightTheme -eq 1; $want = if ($light) { @(0xf5, 0xf2, 0xf0) } else { @(0x10, 0x0c, 0x16) }; if ($p.R -ne $want[0] -or $p.G -ne $want[1] -or $p.B -ne $want[2]) { exit 1 }"
+click 1030 572
+frames 5
+click 1097 778
 frames 5
 pick {WORK}\ws
-click 335 357
+click 335 333
 frames 30
 shot {WORK}\1-panel.png
 click 20 11
@@ -64,9 +69,9 @@ frames 5
 click 65 158
 frames 10
 shot {WORK}\2-recent.png
-move 500 518
+move 500 494
 frames 3
-click 500 518
+click 500 494
 frames 30
 click 139 11
 frames 5

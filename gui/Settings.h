@@ -19,7 +19,7 @@ struct Settings
     bool maximized = false;
     bool koreanNames = true;  // NAME read as Korean (949); off: in LOCALE_NAME's code page (servers that put no Korean there)
     bool editPanel = false;             // the row editor on the right; cells are edited in the grid either way
-    std::string theme = "neon";         // Theme::id
+    std::string theme = "auto";         // Theme::id, or "auto" (follows Windows' light / dark)
 
     // Empty when there is nowhere to keep settings, or after DisableStorage().
     static std::filesystem::path Folder();
