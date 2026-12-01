@@ -1,7 +1,7 @@
 # GUI single files and the edit panel, run hidden through tools/gui-test.ps1 (no real input, focus or user settings).
 #   .\tools\gui-tests\files.ps1 [-Release] [-Keep]
-# Checks: packed item_proto / mob_proto dropped on the window open as tabs (whatever the file name) and Save writes their
-# txt and names files next to them; item_proto.txt dropped alone opens one tab and a names file dropped next updates its
+# Checks: packed item_proto / mob_proto dropped on the window open as tabs (whatever the file name) and the header's
+# Save (1355 58) writes their txt and names files next to them, though no cell was edited; item_proto.txt dropped alone opens one tab and a names file dropped next updates its
 # names; File > Open file opens a file too; the edit panel (hidden at first) hides with its X and comes back with Ctrl+E;
 # File > Close asks about unsaved edits and leaves nothing open.
 # Coordinates are for the default 1400x860 window.
@@ -79,7 +79,9 @@ shot {WORK}\1-binary-item.png
 drop {WORK}\bin\mob_proto
 frames 40
 shot {WORK}\2-binary-mob.png
-key ctrl+shift+s
+move 1355 58
+frames 3
+click 1355 58
 frames 30
 shot {WORK}\3-binary-saved.png
 exec cmd /c if not exist "{WORK}\bin\item_proto.txt" exit 1

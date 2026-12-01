@@ -3023,7 +3023,7 @@ void App::DrawHeader()
         name = PathToUtf8(where);
     auto* const nameFont = FontHasGlyphs(bold, name) ? bold : body;
     const std::string caption = countries_.empty() ? "WORKSPACE" : "WORKSPACE \xC2\xB7 COUNTRIES";
-    const auto blockWidth = std::max(textWidth(label, caption), textWidth(nameFont, name));
+    const auto blockWidth = std::min(std::max(textWidth(label, caption), textWidth(nameFont, name)), em * 14);
     const auto blockTop = midY - (label->FontSize + nameFont->FontSize + 2) * 0.5f;
     auto x = start.x + em * 0.25f;
     ImGui::SetCursorScreenPos({ x, blockTop });
@@ -3031,7 +3031,9 @@ void App::DrawHeader()
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", PathToUtf8(where).c_str());
     draw->AddText(label, label->FontSize, { x, blockTop }, Col(t.muted), caption.c_str());
+    draw->PushClipRect({ x, blockTop }, { x + blockWidth, blockTop + height }, true);
     draw->AddText(nameFont, nameFont->FontSize, { x, blockTop + label->FontSize + 2 }, Col(t.text), name.c_str());
+    draw->PopClipRect();
     x += blockWidth + em * 1.1f;
     draw->AddLine({ x, midY - em * 0.9f }, { x, midY + em * 0.9f }, Col(t.line));
     x += em * 1.1f;
@@ -3079,17 +3081,25 @@ void App::DrawHeader()
     }
 
     // Unsaved edits and Save on the right.
+    // A packed file opened (or a profile converted) has txt still to write though no cell changed: Save writes it too.
     std::size_t dirty = 0;
+    auto pending = false;
     for (auto& tab : tabs_)
+    {
         dirty += DirtyCount(tab);
+        pending = pending || tab.source->PendingWrite();
+    }
+    const auto unsaved = dirty > 0 || pending;
     const char* const saveLabel = "Save";
     const auto* const glyph = IconGlyph(Icon::Save);
     const auto glyphWidth = ImGui::CalcTextSize(glyph).x;
     const auto saveWidth = em * 1.5f + glyphWidth + em * 0.4f + textWidth(bold, saveLabel);
     const auto saveHeight = ImGui::GetFrameHeight() + 4;
-    const ImVec2 saveMin{ start.x + width - saveWidth - em * 0.25f, midY - saveHeight * 0.5f };
+    // Never over the proto switch in a narrow window: past the right edge instead.
+    const ImVec2 saveMin{ std::max(start.x + width - saveWidth - em * 0.25f, sx + em), midY - saveHeight * 0.5f };
     ImGui::SetCursorScreenPos(saveMin);
-    if (ImGui::InvisibleButton("##save", { saveWidth, saveHeight }) && dirty)
+    // Not gated on the counts: a cell still being typed in commits at the end of the frame, then saves.
+    if (ImGui::InvisibleButton("##save", { saveWidth, saveHeight }))
     {
         ImGui::ClearActiveID();
         saveAfterFrame_ = std::vector<std::size_t>{};
@@ -3097,22 +3107,23 @@ void App::DrawHeader()
             saveAfterFrame_->push_back(i);
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", dirty ? "Save every changed file (Ctrl+Shift+S; Ctrl+S saves the open tab)" : "Nothing to save");
-    const auto hovered = ImGui::IsItemHovered() && dirty;
+        ImGui::SetTooltip("Save every changed file (Ctrl+Shift+S; Ctrl+S saves the open tab)");
+    const auto hovered = ImGui::IsItemHovered();
     const ImVec2 saveMax{ saveMin.x + saveWidth, saveMin.y + saveHeight };
-    draw->AddRectFilled(saveMin, saveMax, dirty ? Col(t.accent) : Col(t.raised), em * 0.5f);
+    draw->AddRectFilled(saveMin, saveMax, unsaved ? Col(t.accent) : Col(t.raised), em * 0.5f);
     if (hovered)
-        draw->AddRectFilled(saveMin, saveMax, Col(0xffffff, 0.08f), em * 0.5f);
-    const auto ink = dirty ? t.onAccent : t.muted;
+        draw->AddRectFilled(saveMin, saveMax, unsaved ? Col(0xffffff, 0.08f) : Col(t.accent, 0.14f), em * 0.5f);
+    const auto ink = unsaved ? t.onAccent : t.muted;
     draw->AddText({ saveMin.x + em * 0.75f, saveMin.y + (saveHeight - em) * 0.5f }, Col(ink), glyph);
     draw->AddText(bold, bold->FontSize, { saveMin.x + em * 0.75f + glyphWidth + em * 0.4f, saveMin.y + (saveHeight - bold->FontSize) * 0.5f }, Col(ink),
         saveLabel);
-    const auto note = dirty ? std::to_string(dirty) + (dirty == 1 ? " unsaved edit" : " unsaved edits") : std::string("no unsaved edits");
+    const auto note = dirty ? std::to_string(dirty) + (dirty == 1 ? " unsaved edit" : " unsaved edits")
+                            : pending ? std::string("txt not written yet") : std::string("no unsaved edits");
     const auto noteX = saveMin.x - em - textWidth(body, note);
     if (noteX > sx + em)
     {
         draw->AddText({ noteX, midY - body->FontSize * 0.5f }, Col(t.muted), note.c_str());
-        draw->AddCircleFilled({ noteX - em * 0.6f, midY }, em * 0.22f, Col(dirty ? t.warn : t.ok));
+        draw->AddCircleFilled({ noteX - em * 0.6f, midY }, em * 0.22f, Col(unsaved ? t.warn : t.ok));
     }
 
     const auto padX = ImGui::GetStyle().WindowPadding.x;
