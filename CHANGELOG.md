@@ -15,8 +15,8 @@
   their row counts, the unsaved edits and **Save** (every changed file, like Ctrl+Shift+S). Profile, code page and
   Country are rounded pills; the status line has coloured dots for unsaved edits and the check.
 - **GUI: grid** with the type as a coloured pill (weapons, armor, usable, materials; monsters, NPCs, stones) and each
-  flag as a small chip; the selected rows have an accent bar. Filter is tinted with the accent and the Where line is
-  framed while it holds a condition.
+  flag as a small chip; the selected rows have an accent bar. While a condition is in force (or the builder is open)
+  Filter and the Where line light up in the accent, so a filtered grid shows it.
 - **GUI: edit panel** headed by the vnum, the type and new / edited, then the name big and the Korean name.
 
 ## 2.5.0

@@ -283,11 +283,17 @@ void DrawFilterBar(App& app, ProtoTab& tab)
             ImGui::SetTooltip("%s", tab.filterError.c_str());
     }
     ImGui::SameLine();
-    // Filter is the way in for most people: tinted with the accent.
-    ImGui::PushStyleColor(ImGuiCol_Button, Rgb(CurrentTheme().accent, 0.16f));
-    ImGui::PushStyleColor(ImGuiCol_Text, Rgb(CurrentTheme().accentText));
+    // Neutral like Sort and Clear; tinted with the accent while it is in use (builder open, a condition in force), so
+    // it says the grid is filtered.
+    const auto inUse = tab.builder.open || tab.where[0] != 0;
+    if (inUse)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, Rgb(CurrentTheme().accent, 0.16f));
+        ImGui::PushStyleColor(ImGuiCol_Text, Rgb(CurrentTheme().accentText));
+    }
     const auto filterPressed = IconButton("##filter", "Filter", Icon::Filter, tab.builder.open);
-    ImGui::PopStyleColor(2);
+    if (inUse)
+        ImGui::PopStyleColor(2);
     if (filterPressed)
     {
         tab.builder.open = !tab.builder.open;
