@@ -55,10 +55,14 @@ LOCALE_NAME text uses `"codepage"` from `eterproto.json` (default 1252): a numbe
 `eterproto-gui.exe` opens a folder with `item_proto.txt` / `mob_proto.txt` (and their names files) with the same settings
 and profile as `eterproto-cli` run in that folder. You can also drop a folder on the exe or pass it as an argument.
 
-- **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales, with what each does,
-  how to edit cells (in the grid, or in the grid + the edit panel), and the recent folders and files with their
-  profile. Click one to open it; its X removes it from the list (the files stay), Clear recent empties it. File >
-  Recent has the same list. Under it, the themes (Dark, Slate, Amber, Light, Black, Neon Noir) switch the colours with one click.
+- **Start screen** (nothing open): Open folder, Open file, New workspace and Unpack client locales as cards, with
+  what each does; the recent folders and files with what each is (folder, packed, txt, names) and their profile.
+  Click one to open it; its X removes it from the list (the files stay), Clear empties it. File > Recent has the same
+  list. On the right, the themes in their own colours (one click switches) and how to edit cells (in the grid, or
+  with the edit panel too).
+- **Header** under the menu: the workspace (its path on hover), item_proto / mob_proto with their row counts (click to
+  switch; Ctrl+PgUp / PgDn too), the unsaved edits and **Save**, which writes every changed file (Ctrl+Shift+S; Ctrl+S
+  saves the open tab's).
 - **File > New workspace...** (Ctrl+N): pick a folder, a profile and which protos; it writes their txt and names files
   with just the header, and an `eterproto.json` naming the profile, then opens them. Add rows with Edit > New
   row (Insert). Files already there are never overwritten; a folder whose `eterproto.json` names another profile is refused.
@@ -128,8 +132,10 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
 - View > Edit panel (Ctrl+E) shows the selected row as a form on the right (names, numbers, types and subtypes as
   lists, flags as chips), for those who prefer it; its X hides it again. It starts hidden; the start screen has the same
   choice.
-- View > Theme: Dark (the default), Slate (graphite and teal), Amber (warm dark and gold), Light, Black (neutral
-  greys) or Neon Noir (dark violet and pink). Only the colours change. Remembered.
+- View > Theme: Jade Night (the default; ink teal and jade), Ember Forge (warm charcoal and orange), Porcelain
+  (light), Neon Noir (violet black, rose and cyan) or Classic (the earlier look). Each has its own font, bundled in
+  the exe; Segoe UI draws what a font lacks (Cyrillic, Greek, Arabic) and Malgun Gothic the Korean names. Remembered.
+- The grid shows the type as a coloured pill and each flag as a small chip; the selected rows have an accent bar.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step. Where... next to the statement opens the
   same condition builder and adds what it builds to the statement's WHERE.

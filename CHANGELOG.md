@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **GUI: a new look.** Four themes, each with its own font: **Jade Night** (ink teal and jade, the default),
+  **Ember Forge** (warm charcoal and ember orange), **Porcelain** (light ivory and cobalt) and **Neon Noir** (violet
+  black, rose and cyan); **Classic** keeps the look from before. Slate, Amber, Black and Light are gone: a saved Light
+  opens as Porcelain, the old Neon Noir as the new one, the others as Jade Night.
+- **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk and JetBrains Mono
+  (SIL Open Font License) and Lucide icons (ISC). Segoe UI still draws what a theme's font lacks (Cyrillic, Greek,
+  Arabic) and Malgun Gothic the Korean names.
+- **GUI: start screen** with the four ways in as cards, the recent folders and files with what each is (folder,
+  packed, txt, names, the profile), the themes in their own colours and the Edit cells switch.
+- **GUI: header** under the menu: the workspace's name (its path on hover), item_proto / mob_proto as a switch with
+  their row counts, the unsaved edits and **Save** (every changed file, like Ctrl+Shift+S). Profile, code page and
+  Country are rounded pills; the status line has coloured dots for unsaved edits and the check.
+- **GUI: grid** with the type as a coloured pill (weapons, armor, usable, materials; monsters, NPCs, stones) and each
+  flag as a small chip; the selected rows have an accent bar. Filter is tinted with the accent and the Where line is
+  framed while it holds a condition.
+- **GUI: edit panel** headed by the vnum, the type and new / edited, then the name big and the Korean name.
+
 ## 2.5.0
 
 - **Sample custom profile:** `samples\custom-profile\` (in the zip and the setup) is a workspace whose

@@ -48,4 +48,5 @@ architectures and creates a draft release with a setup and a portable zip for ea
 ## License
 
 MIT, see [LICENSE](LICENSE). Third-party libraries: lzokay (MIT), Snappy (BSD-3-Clause), Dear ImGui (MIT), doctest
-(MIT, tests only).
+(MIT, tests only). Fonts in the GUI: Manrope, Plus Jakarta Sans, IBM Plex Sans, Space Grotesk and JetBrains Mono
+(SIL Open Font License 1.1), Lucide icons (ISC); their licences are in `gui/fonts/`.

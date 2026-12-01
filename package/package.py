@@ -64,6 +64,11 @@ def package(arch='x64', mariadb_zip=None):
         if not copyright.exists():
             sys.exit(f'no licence file for {port} at {copyright}')
         notices += ['=' * 78, port, '=' * 78, '', copyright.read_text(encoding='utf-8').rstrip(), '']
+    # The fonts and icons compiled into eterproto-gui.exe (gui/fonts, made by tools/fonts.py).
+    notices += ['eterproto-gui.exe also contains these fonts.', '']
+    for licence in sorted((REPO / 'gui' / 'fonts').glob('*.txt')):
+        name = licence.stem.split('-', 1)[1]
+        notices += ['=' * 78, name, '=' * 78, '', licence.read_text(encoding='utf-8').rstrip(), '']
     (stage / 'THIRD-PARTY-NOTICES.txt').write_text('\n'.join(notices) + '\n', encoding='utf-8')
 
     schema = REPO / 'schemas' / 'r156.json'
