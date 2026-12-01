@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.6.0
 
 - **GUI: a new look.** Five themes, each with its own font: **Neon Noir** (violet black, rose and cyan),
   **Jade Night** (ink teal and jade), **Ember Forge** (warm charcoal and ember orange), and two light ones,
