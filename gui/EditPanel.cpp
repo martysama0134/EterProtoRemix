@@ -2,6 +2,8 @@
 
 #include "App.h"
 #include "CellEdit.h"
+#include "Fonts.h"
+#include "Icons.h"
 #include "Theme.h"
 #include "TokenHelp.h"
 
@@ -96,7 +98,7 @@ void TextField(App& app, ProtoTab& tab, std::size_t row, std::size_t column)
 
     const auto invalid = g_invalid.id == id;
     if (invalid)
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.55f, 0.12f, 0.12f, 0.9f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, Rgb(CurrentTheme().issue, 0.22f));
     ImGui::SetNextItemWidth(-FLT_MIN);
     const auto edited = ImGui::InputText(label.c_str(), buffer, kBuffer);
     if (invalid)
@@ -198,11 +200,17 @@ bool Chip(const char* label, bool on, bool unknownToken, bool& first, float righ
     if (!first && ImGui::GetItemRectMax().x + style.ItemSpacing.x + width <= right)
         ImGui::SameLine();
     first = false;
-    const ImVec4 colour = unknownToken ? ImVec4(0.25f, 0.25f, 0.25f, 1.0f) : on ? ImVec4(0.2f, 0.45f, 0.78f, 1.0f) : ImVec4(0.16f, 0.16f, 0.18f, 1.0f);
-    ImGui::PushStyleColor(ImGuiCol_Button, colour);
-    ImGui::PushStyleColor(ImGuiCol_Text, on || unknownToken ? ImVec4(1, 1, 1, 1) : ImVec4(0.55f, 0.55f, 0.55f, 1));
+    // On: the accent's tint with its text colour, framed; off: quiet.
+    const auto& t = CurrentTheme();
+    ImGui::PushStyleColor(ImGuiCol_Button, on && !unknownToken ? Rgb(t.accent, 0.2f) : Rgb(t.raised));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Rgb(t.accent, on ? 0.3f : 0.14f));
+    ImGui::PushStyleColor(ImGuiCol_Text, unknownToken ? Rgb(t.text) : on ? Rgb(t.accentText) : Rgb(t.muted));
+    ImGui::PushStyleColor(ImGuiCol_Border, Rgb(t.accent, 0.55f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, on && !unknownToken ? 1.0f : 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * 0.5f);
     const auto pressed = ImGui::Button(label);
-    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(4);
     if (unknownToken)
     {
         const auto min = ImGui::GetItemRectMin();
@@ -210,7 +218,7 @@ bool Chip(const char* label, bool on, bool unknownToken, bool& first, float righ
         auto* const draw = ImGui::GetWindowDrawList();
         draw->PushClipRect(min, max, true);
         for (auto x = min.x - (max.y - min.y); x < max.x; x += 6.0f)
-            draw->AddLine({ x, max.y }, { x + (max.y - min.y), min.y }, IM_COL32(160, 160, 160, 70));
+            draw->AddLine({ x, max.y }, { x + (max.y - min.y), min.y }, Col(CurrentTheme().muted, 0.3f));
         draw->PopClipRect();
     }
     return pressed;
@@ -286,8 +294,10 @@ void CloseButton(App& app)
 {
     const auto size = ImGui::GetFrameHeight();
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - size));
-    if (ImGui::Button("x##closepanel", { size, size }))
+    ImGui::PushStyleColor(ImGuiCol_Button, Rgb(CurrentTheme().raised, 0.0f));
+    if (IconButton("##closepanel", "", Icon::Cross))
         app.ShowEditPanel(false);
+    ImGui::PopStyleColor();
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Hide the edit panel (View > Edit panel or Ctrl+E brings it back)");
 }
@@ -310,15 +320,67 @@ void DrawEditPanel(App& app, ProtoTab& tab)
         return;
     }
 
-    std::string title = proto.key != kNoColumn ? "#" + table.FormatCell(row, proto.key) : "row " + std::to_string(row + 1);
-    if (proto.locale != kNoColumn)
-        title += "  " + app.Display(tab, row, proto.locale);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(title.c_str());
-    if (table.Added(row))
+    const auto& t = CurrentTheme();
+    auto* const draw = ImGui::GetWindowDrawList();
+    auto* const label = SmallFont();
+    // First line: the vnum as a badge, the type as a pill, new or edited.
     {
-        ImGui::SameLine();
-        ImGui::TextColored(ImVec4(0.4f, 0.8f, 0.5f, 1.0f), "(new)");
+        const auto badge = proto.key != kNoColumn ? "#" + table.FormatCell(row, proto.key) : "row " + std::to_string(row + 1);
+        auto* const mono = MonoFont();
+        const auto at = ImGui::GetCursorScreenPos();
+        const auto line = ImGui::GetFrameHeight();
+        auto x = at.x;
+        const auto pill = [&](const std::string& text, ImFont* font, unsigned fill, float fillAlpha, unsigned ink, float rounding) {
+            const auto size = font->CalcTextSizeA(font->FontSize, FLT_MAX, 0.0f, text.c_str());
+            const ImVec2 min{ x, at.y + (line - size.y) * 0.5f - 3 };
+            const ImVec2 max{ x + size.x + 14, min.y + size.y + 6 };
+            draw->AddRectFilled(min, max, Col(fill, fillAlpha), rounding);
+            draw->AddText(font, font->FontSize, { min.x + 7, min.y + 3 }, Col(ink), text.c_str());
+            x = max.x + 8;
+        };
+        pill(badge, mono, t.raised, 1.0f, t.muted, 5.0f);
+        for (std::size_t column = 0; column < proto.columns.size(); ++column)
+        {
+            const auto& c = proto.columns[column];
+            if (c.kind != Kind::Enum || (c.Name() != "ITEM_TYPE" && c.Name() != "TYPE"))
+                continue;
+            const auto type = app.Display(tab, row, column);
+            unsigned colour = t.muted;
+            switch (app::TypeChip(type))
+            {
+            case app::ChipKind::Weapon:
+            case app::ChipKind::Monster:
+                colour = t.c1;
+                break;
+            case app::ChipKind::Armor:
+            case app::ChipKind::Npc:
+                colour = t.c2;
+                break;
+            case app::ChipKind::Use:
+                colour = t.accentText;
+                break;
+            case app::ChipKind::Material:
+            case app::ChipKind::Stone:
+                colour = t.c3;
+                break;
+            case app::ChipKind::None:
+                break;
+            }
+            if (FontHasGlyphs(label, type))
+                pill(type, label, colour, 0.14f, colour, line);
+            break;
+        }
+        auto edited = false;
+        for (std::size_t column = 0; column < proto.columns.size() && !edited; ++column)
+            edited = table.Dirty(row, column);
+        if (table.Added(row) || edited)
+        {
+            const auto* const state = table.Added(row) ? "new" : "edited";
+            const auto colour = table.Added(row) ? t.ok : t.warn;
+            draw->AddCircleFilled({ x + 3, at.y + line * 0.5f }, 3.0f, Col(colour));
+            draw->AddText(label, label->FontSize, { x + 10, at.y + (line - label->FontSize) * 0.5f }, Col(colour), state);
+        }
+        ImGui::Dummy({ 0, line });
     }
     const auto buttons = ImGui::CalcTextSize("Duplicate").x + ImGui::CalcTextSize("New").x + ImGui::CalcTextSize("Delete").x + ImGui::GetStyle().FramePadding.x * 6 + ImGui::GetStyle().ItemSpacing.x * 3
         + ImGui::GetFrameHeight();
@@ -329,7 +391,9 @@ void DrawEditPanel(App& app, ProtoTab& tab)
     if (ImGui::Button("New") && proto.key != kNoColumn)
         app.Guard([&] { app.NewRow(tab); });
     ImGui::SameLine();
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.54f, 0.35f, 0.07f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, Rgb(t.issue, 0.16f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Rgb(t.issue, 0.3f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Rgb(t.issue));
     if (ImGui::Button("Delete"))
         app.Guard([&] {
             const auto at = std::find(tab.view.begin(), tab.view.end(), row);
@@ -339,15 +403,52 @@ void DrawEditPanel(App& app, ProtoTab& tab)
             if (next != kNoColumn)
                 tab.selected.assign(tab.selected.size(), 0), tab.selected[next] = 1;
         });
-    ImGui::PopStyleColor();
+    ImGui::PopStyleColor(3);
     CloseButton(app);
+    // The name big, the Korean name under it.
+    {
+        const auto name = proto.locale != kNoColumn ? app.Display(tab, row, proto.locale) : std::string();
+        auto* const title = TitleFont();
+        const auto size = ImGui::GetFontSize() * 1.375f;
+        if (!name.empty())
+        {
+            const auto at = ImGui::GetCursorScreenPos();
+            if (title && FontHasGlyphs(title, name))
+            {
+                draw->AddText(title, size, at, Col(t.text), name.c_str());
+                ImGui::Dummy({ 0, size });
+            }
+            else
+                ImGui::TextUnformatted(name.c_str());
+        }
+        std::size_t korean = kNoColumn;
+        for (std::size_t column = 0; column < proto.columns.size(); ++column)
+            if (proto.columns[column].kind == Kind::Text && column != proto.locale && proto.columns[column].Name().find("NAME") != std::string::npos)
+            {
+                korean = column;
+                break;
+            }
+        if (korean != kNoColumn)
+            ImGui::TextDisabled("%s", app.Display(tab, row, korean).c_str());
+    }
     ImGui::Separator();
 
     ImGui::BeginChild("fields");
     ImGui::PushID(static_cast<int>(row));
     for (const auto& [group, columns] : GroupsOf(tab))
     {
-        if (!ImGui::CollapsingHeader(group.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+        // Group titles quiet: the fields are the content.
+        ImGui::PushStyleColor(ImGuiCol_Header, Rgb(t.raised));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, Rgb(t.accent, 0.14f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, Rgb(t.accent, 0.22f));
+        ImGui::PushStyleColor(ImGuiCol_Text, Rgb(t.text2));
+        if (BoldFont())
+            ImGui::PushFont(BoldFont());
+        const auto open = ImGui::CollapsingHeader(group.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+        if (BoldFont())
+            ImGui::PopFont();
+        ImGui::PopStyleColor(4);
+        if (!open)
             continue;
         if (!ImGui::BeginTable(group.c_str(), 2, ImGuiTableFlags_SizingStretchProp))
             continue;
@@ -362,9 +463,9 @@ void DrawEditPanel(App& app, ProtoTab& tab)
             ImGui::AlignTextToFramePadding();
             const auto issue = tab.cellIssues.find({ row, column });
             if (issue != tab.cellIssues.end())
-                ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", name.c_str());
+                ImGui::TextColored(Rgb(t.issue), "%s", name.c_str());
             else if (table.Dirty(row, column) && !table.Added(row))
-                ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.4f, 1.0f), "%s", name.c_str());
+                ImGui::TextColored(Rgb(t.warn), "%s", name.c_str());
             else
                 ImGui::TextDisabled("%s", name.c_str());
             if (issue != tab.cellIssues.end() && ImGui::IsItemHovered())
