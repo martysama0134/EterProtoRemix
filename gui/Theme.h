@@ -18,7 +18,7 @@ const Theme& FindTheme(std::string_view id);
 // Sets ImGui's colours and the ones below. The font is LoadFonts'.
 void ApplyTheme(const Theme& theme);
 const Theme& CurrentTheme();
-// Rounder frames, popups, panels and tabs (the same in every theme); before ScaleAllSizes.
+// Rounder frames, popups, panels and tabs, a little more padding (the same in every theme); before ScaleAllSizes.
 void ApplyStyleSizes();
 
 // The grid's selected and hovered row.

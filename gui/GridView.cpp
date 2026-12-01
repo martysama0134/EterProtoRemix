@@ -184,7 +184,8 @@ void DrawFilterBar(App& app, ProtoTab& tab)
         ImGui::SetKeyboardFocusHere();
         app.focusSearch = false;
     }
-    field("Search", "##search", tab.search, sizeof tab.search, 16 * em, "vnum, 100-200 or name");
+    static const std::string searchHint = std::string(IconGlyph(Icon::Search)) + "  vnum, 100-200 or name";
+    field("Search", "##search", tab.search, sizeof tab.search, 16 * em, searchHint.c_str());
     field(proto.key != kNoColumn ? proto.columns[proto.key].Name().c_str() : "Key", "##vfrom", tab.vnumFrom, sizeof tab.vnumFrom, 5 * em, "from");
     field(nullptr, "##vto", tab.vnumTo, sizeof tab.vnumTo, 5 * em, "to");
     // Items have no LEVEL column; their level is the limit whose type is LEVEL.
@@ -245,10 +246,22 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     const auto right = ImGui::CalcTextSize(counts.c_str()).x + ImGui::CalcTextSize("Clear").x + ImGui::CalcTextSize("Filter").x + ImGui::CalcTextSize("Sort").x + 10 * em;
     ImGui::SetNextItemWidth(-right);
     const auto bad = !tab.filterError.empty();
+    // A condition in force: the line is framed in the accent (in the issue colour when it doesn't parse).
+    const auto framed = bad || tab.where[0] != 0;
+    if (framed)
+    {
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_Border, bad ? IssueTextColour() : Rgb(CurrentTheme().accent, 0.6f));
+    }
     if (bad)
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.55f, 0.12f, 0.12f, 0.8f));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, Rgb(CurrentTheme().issue, 0.18f));
     if (ImGui::InputTextWithHint("##where", "condition like the statement's WHERE, e.g. LEVEL >= 20 AND AI_FLAG HAS AGGR", tab.where, sizeof tab.where))
         tab.filterDirty = true;
+    if (framed)
+    {
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
+    }
     if (bad)
     {
         ImGui::PopStyleColor();
@@ -256,7 +269,12 @@ void DrawFilterBar(App& app, ProtoTab& tab)
             ImGui::SetTooltip("%s", tab.filterError.c_str());
     }
     ImGui::SameLine();
-    if (IconButton("##filter", "Filter", Icon::Filter, tab.builder.open))
+    // Filter is the way in for most people: tinted with the accent.
+    ImGui::PushStyleColor(ImGuiCol_Button, Rgb(CurrentTheme().accent, 0.16f));
+    ImGui::PushStyleColor(ImGuiCol_Text, Rgb(CurrentTheme().accentText));
+    const auto filterPressed = IconButton("##filter", "Filter", Icon::Filter, tab.builder.open);
+    ImGui::PopStyleColor(2);
+    if (filterPressed)
     {
         tab.builder.open = !tab.builder.open;
         if (tab.builder.open)
@@ -301,7 +319,7 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     ImGui::SameLine();
     ImGui::TextDisabled("%s", counts.c_str());
     if (bad)
-        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "%s", tab.filterError.c_str());
+        ImGui::TextColored(IssueTextColour(), "%s", tab.filterError.c_str());
 
     // A line typed by hand (or cleared) while the builder is open is the user's again: the builder closes.
     if (tab.builder.open && std::string(tab.where) != tab.builder.written)

@@ -1376,7 +1376,15 @@ void App::DrawMenu()
         ImGui::EndMenu();
     }
     if (!tabs_.empty())
+    {
+        // Rounded pills for the combos up here.
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight() * 0.5f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, Rgb(CurrentTheme().raised));
         DrawProfileAndCodepage();
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
+    }
     ImGui::EndMenuBar();
 }
 
@@ -2994,14 +3002,142 @@ void App::DrawProfileAndCodepage()
         ImGui::SetTooltip("How LOCALE_NAME bytes are shown and written, for this session.\nThe default comes from \"codepage\" in eterproto.json (a number or a country: de, ro, ...).");
 }
 
+void App::DrawHeader()
+{
+    const auto& t = CurrentTheme();
+    const auto em = ImGui::GetFontSize();
+    auto* const draw = ImGui::GetWindowDrawList();
+    auto* const label = SmallFont();
+    auto* const bold = BoldFont();
+    auto* const body = ImGui::GetFont();
+    const auto height = em * 3.25f;
+    const auto start = ImGui::GetCursorScreenPos();
+    const auto width = ImGui::GetContentRegionAvail().x;
+    const auto midY = start.y + height * 0.5f;
+    const auto textWidth = [](ImFont* font, const std::string& s) { return font->CalcTextSizeA(font->FontSize, FLT_MAX, 0.0f, s.c_str()).x; };
+
+    // The workspace: the folder's name, its path on hover.
+    auto where = folder_.empty() ? tabs_.front().source->TextFile().parent_path() : folder_;
+    auto name = PathToUtf8(where.filename());
+    if (name.empty())
+        name = PathToUtf8(where);
+    auto* const nameFont = FontHasGlyphs(bold, name) ? bold : body;
+    const std::string caption = countries_.empty() ? "WORKSPACE" : "WORKSPACE \xC2\xB7 COUNTRIES";
+    const auto blockWidth = std::max(textWidth(label, caption), textWidth(nameFont, name));
+    const auto blockTop = midY - (label->FontSize + nameFont->FontSize + 2) * 0.5f;
+    auto x = start.x + em * 0.25f;
+    ImGui::SetCursorScreenPos({ x, blockTop });
+    ImGui::InvisibleButton("##workspace", { blockWidth, label->FontSize + nameFont->FontSize + 2 });
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", PathToUtf8(where).c_str());
+    draw->AddText(label, label->FontSize, { x, blockTop }, Col(t.muted), caption.c_str());
+    draw->AddText(nameFont, nameFont->FontSize, { x, blockTop + label->FontSize + 2 }, Col(t.text), name.c_str());
+    x += blockWidth + em * 1.1f;
+    draw->AddLine({ x, midY - em * 0.9f }, { x, midY + em * 0.9f }, Col(t.line));
+    x += em * 1.1f;
+
+    // The protos as a segmented control, each with its row count.
+    const auto pad = 4.0f;
+    const auto segmentHeight = ImGui::GetFrameHeight();
+    const auto boxTop = midY - segmentHeight * 0.5f - pad;
+    auto segmentsWidth = pad;
+    std::vector<float> widths;
+    for (auto& tab : tabs_)
+    {
+        const auto count = std::to_string(tab.view.size());
+        widths.push_back(em * 1.5f + textWidth(bold, tab.proto->name + "_proto") + em * 0.5f + textWidth(label, count) + em);
+        segmentsWidth += widths.back() + pad;
+    }
+    draw->AddRectFilled({ x, boxTop }, { x + segmentsWidth, boxTop + segmentHeight + pad * 2 }, Col(t.raised), em * 0.625f);
+    auto sx = x + pad;
+    for (std::size_t i = 0; i < tabs_.size(); ++i)
+    {
+        auto& tab = tabs_[i];
+        const ImVec2 min{ sx, boxTop + pad };
+        const ImVec2 max{ sx + widths[i], min.y + segmentHeight };
+        ImGui::SetCursorScreenPos(min);
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::InvisibleButton("##proto", { widths[i], segmentHeight }))
+            active_ = i;
+        ImGui::PopID();
+        const auto on = active_ == i;
+        if (on)
+            draw->AddRectFilled(min, max, Col(t.panel), em * 0.45f);
+        else if (ImGui::IsItemHovered())
+            draw->AddRectFilled(min, max, Col(t.panel, 0.5f), em * 0.45f);
+        const auto title = tab.proto->name + "_proto";
+        auto* const font = on ? bold : body;
+        const auto textY = min.y + (segmentHeight - font->FontSize) * 0.5f;
+        draw->AddText(font, font->FontSize, { min.x + em * 0.75f, textY }, Col(on ? t.text : t.muted), title.c_str());
+        const auto count = std::to_string(tab.view.size());
+        const auto badgeX = min.x + em * 0.75f + textWidth(bold, title) + em * 0.5f;
+        const auto badgeWidth = textWidth(label, count) + em * 0.875f;
+        const ImVec2 badgeMin{ badgeX, min.y + (segmentHeight - label->FontSize) * 0.5f - em * 0.15f };
+        draw->AddRectFilled(badgeMin, { badgeMin.x + badgeWidth, badgeMin.y + label->FontSize + em * 0.3f }, on ? Col(t.accent, 0.16f) : Col(t.line), em);
+        draw->AddText(label, label->FontSize, { badgeMin.x + em * 0.4375f, badgeMin.y + em * 0.15f }, Col(on ? t.accentText : t.muted), count.c_str());
+        sx += widths[i] + pad;
+    }
+
+    // Unsaved edits and Save on the right.
+    std::size_t dirty = 0;
+    for (auto& tab : tabs_)
+        dirty += DirtyCount(tab);
+    const char* const saveLabel = "Save";
+    const auto* const glyph = IconGlyph(Icon::Save);
+    const auto glyphWidth = ImGui::CalcTextSize(glyph).x;
+    const auto saveWidth = em * 1.5f + glyphWidth + em * 0.4f + textWidth(bold, saveLabel);
+    const auto saveHeight = ImGui::GetFrameHeight() + 4;
+    const ImVec2 saveMin{ start.x + width - saveWidth - em * 0.25f, midY - saveHeight * 0.5f };
+    ImGui::SetCursorScreenPos(saveMin);
+    if (ImGui::InvisibleButton("##save", { saveWidth, saveHeight }) && dirty)
+    {
+        ImGui::ClearActiveID();
+        saveAfterFrame_ = std::vector<std::size_t>{};
+        for (std::size_t i = 0; i < tabs_.size(); ++i)
+            saveAfterFrame_->push_back(i);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", dirty ? "Save every changed file (Ctrl+Shift+S; Ctrl+S saves the open tab)" : "Nothing to save");
+    const auto hovered = ImGui::IsItemHovered() && dirty;
+    const ImVec2 saveMax{ saveMin.x + saveWidth, saveMin.y + saveHeight };
+    draw->AddRectFilled(saveMin, saveMax, dirty ? Col(t.accent) : Col(t.raised), em * 0.5f);
+    if (hovered)
+        draw->AddRectFilled(saveMin, saveMax, Col(0xffffff, 0.08f), em * 0.5f);
+    const auto ink = dirty ? t.onAccent : t.muted;
+    draw->AddText({ saveMin.x + em * 0.75f, saveMin.y + (saveHeight - em) * 0.5f }, Col(ink), glyph);
+    draw->AddText(bold, bold->FontSize, { saveMin.x + em * 0.75f + glyphWidth + em * 0.4f, saveMin.y + (saveHeight - bold->FontSize) * 0.5f }, Col(ink),
+        saveLabel);
+    const auto note = dirty ? std::to_string(dirty) + (dirty == 1 ? " unsaved edit" : " unsaved edits") : std::string("no unsaved edits");
+    const auto noteX = saveMin.x - em - textWidth(body, note);
+    if (noteX > sx + em)
+    {
+        draw->AddText({ noteX, midY - body->FontSize * 0.5f }, Col(t.muted), note.c_str());
+        draw->AddCircleFilled({ noteX - em * 0.6f, midY }, em * 0.22f, Col(dirty ? t.warn : t.ok));
+    }
+
+    const auto padX = ImGui::GetStyle().WindowPadding.x;
+    draw->AddLine({ start.x - padX, start.y + height }, { start.x + width + padX, start.y + height }, Col(t.line));
+    ImGui::SetCursorScreenPos({ start.x, start.y + height });
+    ImGui::Dummy({ 0, 0 });
+}
+
 void App::DrawStatus()
 {
     if (tabs_.empty())
     {
         if (!saveMessage_.empty())
-            ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "%s", saveMessage_.c_str());
+            ImGui::TextColored(Rgb(CurrentTheme().ok), "%s", saveMessage_.c_str());
         return;
     }
+    const auto& t = CurrentTheme();
+    // A coloured dot before a status: green when fine, the warning or issue colour otherwise.
+    const auto dot = [&](unsigned colour) {
+        const auto at = ImGui::GetCursorScreenPos();
+        const auto line = ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddCircleFilled({ at.x + line * 0.25f, at.y + line * 0.5f }, line * 0.2f, Col(colour));
+        ImGui::Dummy({ line * 0.5f, line });
+        ImGui::SameLine(0, line * 0.35f);
+    };
     const auto* const tab = ActiveTab();
     std::string files;
     for (const auto& each : tabs_)
@@ -3011,8 +3147,9 @@ void App::DrawStatus()
         return;
     ImGui::SameLine(0, 30);
     const auto dirty = DirtyCount(*const_cast<ProtoTab*>(tab));
+    dot(dirty ? t.warn : t.ok);
     if (dirty)
-        ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.4f, 1.0f), "%zu cells changed (unsaved)", dirty);
+        ImGui::TextColored(Rgb(t.warn), "%zu cells changed (unsaved)", dirty);
     else
         ImGui::TextDisabled("no unsaved changes");
     std::size_t errors = 0;
@@ -3020,6 +3157,7 @@ void App::DrawStatus()
     for (const auto& issue : tab->issues)
         ++(issue.warning ? warnings : errors);
     ImGui::SameLine(0, 30);
+    dot(errors ? t.issue : warnings ? t.warn : t.ok);
     const auto label = "check: " + std::to_string(errors) + " errors, " + std::to_string(warnings) + " warnings";
     if (errors)
         ImGui::PushStyleColor(ImGuiCol_Text, IssueTextColour());
@@ -3034,7 +3172,7 @@ void App::DrawStatus()
     if (!saveMessage_.empty())
     {
         ImGui::SameLine(0, 30);
-        ImGui::TextColored(ImVec4(0.55f, 0.85f, 0.55f, 1.0f), "%s", saveMessage_.c_str());
+        ImGui::TextColored(Rgb(t.ok), "%s", saveMessage_.c_str());
     }
 }
 
@@ -3276,16 +3414,20 @@ void App::Frame()
     }
 
     const auto statusHeight = ImGui::GetFrameHeightWithSpacing();
-    if (!tabs_.empty() && ImGui::BeginTabBar("protos"))
+    if (!tabs_.empty())
     {
-        for (std::size_t i = 0; i < tabs_.size(); ++i)
+        if (selectTab_ && *selectTab_ < tabs_.size())
+            active_ = *selectTab_;
+        selectTab_.reset();
+        active_ = std::min(active_, tabs_.size() - 1);
+        DrawHeader();
         {
+            const auto i = active_;
             auto& tab = tabs_[i];
-            const auto label = tab.proto->name + "_proto  (" + std::to_string(tab.view.size()) + ")###" + tab.proto->name;
-            const auto tabFlags = selectTab_ == i ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (ImGui::BeginTabItem(label.c_str(), nullptr, tabFlags))
+            // The IDs the tab bar used to give (imgui.ini keeps each grid's column widths under them).
+            ImGui::PushID("protos");
+            ImGui::PushID(("###" + tab.proto->name).c_str());
             {
-                active_ = i;
                 DirtyCount(tab);
                 UpdateIssues(tab);
                 DrawFilterBar(*this, tab);
@@ -3307,16 +3449,13 @@ void App::Frame()
                     DrawEditPanel(*this, tab);
                     ImGui::EndChild();
                 }
-                ImGui::EndTabItem();
             }
+            ImGui::PopID();
+            ImGui::PopID();
         }
-        ImGui::EndTabBar();
-        selectTab_.reset();
     }
-    else if (tabs_.empty())
-        DrawStart();
     else
-        ImGui::Dummy({ 0, ImGui::GetContentRegionAvail().y - statusHeight });
+        DrawStart();
 
     ImGui::Separator();
     DrawStatus();

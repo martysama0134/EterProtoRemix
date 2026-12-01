@@ -234,6 +234,8 @@ private:
     // A recent folder or file: opened the way a drop opens it.
     void OpenRecent(const std::string& path);
     void DrawStatus();
+    // Under the menu: the workspace, the proto tabs as a segmented control, unsaved edits and Save.
+    void DrawHeader();
     void DrawModals();
     void PickAndOpen();
     // File > Close: back to the state at startup, nothing of the closed folder (profile, countries, a pending switch) kept.

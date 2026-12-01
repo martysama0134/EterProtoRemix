@@ -123,6 +123,10 @@ void ApplyStyleSizes()
     style.TabRounding = 6.0f;
     style.ScrollbarRounding = 8.0f;
     style.WindowRounding = 8.0f;
+    style.FramePadding = { 8.0f, 4.0f };
+    style.ItemSpacing = { 8.0f, 6.0f };
+    style.ItemInnerSpacing = { 6.0f, 4.0f };
+    style.CellPadding = { 6.0f, 3.0f };
 }
 
 ImU32 RowSelectedColour()
