@@ -4,6 +4,7 @@
 #include "CellEdit.h"
 #include "Flags.h"
 #include "Fonts.h"
+#include "HighlightInput.h"
 #include "Icons.h"
 #include "Statement.h"
 #include "Theme.h"
@@ -268,7 +269,8 @@ void DrawFilterBar(App& app, ProtoTab& tab)
     }
     if (bad)
         ImGui::PushStyleColor(ImGuiCol_FrameBg, Rgb(CurrentTheme().issue, 0.18f));
-    if (ImGui::InputTextWithHint("##where", "condition like the statement's WHERE, e.g. LEVEL >= 20 AND AI_FLAG HAS AGGR", tab.where, sizeof tab.where))
+    if (HighlightedInput("##where", "condition like the statement's WHERE, e.g. LEVEL >= 20 AND AI_FLAG HAS AGGR", tab.where, sizeof tab.where,
+            ColumnMatcher(*tab.proto)))
         tab.filterDirty = true;
     if (framed)
     {

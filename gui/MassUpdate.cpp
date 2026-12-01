@@ -1,6 +1,8 @@
 #include "MassUpdate.h"
 
 #include "App.h"
+#include "Highlight.h"
+#include "HighlightInput.h"
 
 #include <eterproto/TextRow.h>
 
@@ -41,65 +43,26 @@ std::string ValueText(const App& app, const ProtoTab& tab, std::size_t row, std:
     return out;
 }
 
-// The statement again, coloured: keywords, columns, literals.
+// The statement again, coloured like the field: keywords, columns, values, literals.
 void ColouredStatement(const Proto& proto, std::string_view text)
 {
-    static constexpr std::string_view kKeywords[] = { "UPDATE", "SET", "WHERE", "AND", "OR", "NOT", "IN", "BETWEEN", "HAS", "LIKE", "MIN", "MAX", "ROUND", "FLOOR", "CEIL" };
-    const ImVec4 keyword(0.78f, 0.57f, 0.92f, 1.0f);
-    const ImVec4 column(1.0f, 0.8f, 0.42f, 1.0f);
-    const ImVec4 literal(0.76f, 0.91f, 0.55f, 1.0f);
-    const ImVec4 plain(0.81f, 0.89f, 1.0f, 1.0f);
-    std::size_t i = 0;
     auto first = true;
-    const auto piece = [&](std::string_view part, const ImVec4& colour) {
+    const auto piece = [&](std::string_view part, ImU32 colour) {
         if (!first)
             ImGui::SameLine(0, 0);
         first = false;
-        ImGui::TextColored(colour, "%.*s", static_cast<int>(part.size()), part.data());
+        ImGui::PushStyleColor(ImGuiCol_Text, colour);
+        ImGui::TextUnformatted(part.data(), part.data() + part.size());
+        ImGui::PopStyleColor();
     };
-    while (i < text.size())
+    // The spaces between the parts stay as typed.
+    std::size_t at = 0;
+    for (const auto& span : app::HighlightStatement(text, ColumnMatcher(proto)))
     {
-        const auto c = text[i];
-        auto end = i + 1;
-        if (c == '\'' || c == '"')
-        {
-            while (end < text.size() && text[end] != c)
-                ++end;
-            end = std::min(end + 1, text.size());
-            const auto part = text.substr(i, end - i);
-            auto isColumn = false;
-            if (c == '"')
-                for (const auto& col : proto.columns)
-                    isColumn = isColumn || EqualsNoCase(col.Name(), part.substr(1, part.size() > 1 ? part.size() - 2 : 0));
-            piece(part, c == '"' && isColumn ? column : literal);
-        }
-        else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_')
-        {
-            while (end < text.size() && ((text[end] >= 'A' && text[end] <= 'Z') || (text[end] >= 'a' && text[end] <= 'z') || (text[end] >= '0' && text[end] <= '9') || text[end] == '_'))
-                ++end;
-            const auto word = text.substr(i, end - i);
-            auto colour = plain;
-            for (const auto k : kKeywords)
-                if (EqualsNoCase(word, k))
-                    colour = keyword;
-            for (const auto& col : proto.columns)
-                if (EqualsNoCase(word, col.label) || EqualsNoCase(word, col.field))
-                    colour = column;
-            piece(word, colour);
-        }
-        else if ((c >= '0' && c <= '9') || c == '.')
-        {
-            while (end < text.size() && ((text[end] >= '0' && text[end] <= '9') || text[end] == '.'))
-                ++end;
-            piece(text.substr(i, end - i), literal);
-        }
-        else
-        {
-            while (end < text.size() && !((text[end] >= 'A' && text[end] <= 'Z') || (text[end] >= 'a' && text[end] <= 'z') || text[end] == '_' || text[end] == '\'' || text[end] == '"' || (text[end] >= '0' && text[end] <= '9')))
-                ++end;
-            piece(text.substr(i, end - i), plain);
-        }
-        i = end;
+        if (span.begin > at)
+            piece(text.substr(at, span.begin - at), ImGui::GetColorU32(ImGuiCol_Text));
+        piece(text.substr(span.begin, span.end - span.begin), HighlightColour(static_cast<int>(span.kind)));
+        at = span.end;
     }
 }
 
@@ -283,7 +246,11 @@ void MassUpdate::DrawStatement(App& app)
     if (error_)
         ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.9f, 0.3f, 0.3f, 1.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    if (ImGui::InputText("##statement", statement_, sizeof statement_))
+    const auto* const active = app.ActiveTab();
+    const auto* const proto = target_ ? target_->proto : active ? active->proto : nullptr;
+    const auto edited = proto ? HighlightedInput("##statement", "", statement_, sizeof statement_, ColumnMatcher(*proto))
+                              : ImGui::InputText("##statement", statement_, sizeof statement_);
+    if (edited)
         formDriven_ = false;
     ImGui::PopStyleVar();
     if (error_)
