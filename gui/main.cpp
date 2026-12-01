@@ -240,7 +240,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     io.IniFilename = iniPath.empty() ? nullptr : iniPath.c_str();
     eterproto::gui::ApplyTheme(eterproto::gui::FindTheme(settings.theme));
     ImGui::GetStyle().ScaleAllSizes(scale);
-    eterproto::gui::LoadFonts(io, scale);
+    eterproto::gui::LoadFonts(io, scale, eterproto::app::FindPalette(settings.theme).font);
     ImGui_ImplWin32_Init(window);
     ImGui_ImplDX11_Init(g_device, g_context);
 
@@ -282,6 +282,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
 
             if (automation)
                 automation->BeforeFrame(window);
+            // A theme with another font: new atlas, and the renderer makes its texture again in NewFrame.
+            if (eterproto::gui::ReloadFontsIfRequested(io))
+                ImGui_ImplDX11_InvalidateDeviceObjects();
             ImGui_ImplDX11_NewFrame();
             ImGui_ImplWin32_NewFrame();
             ImGui::NewFrame();

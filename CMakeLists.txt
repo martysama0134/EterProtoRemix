@@ -60,6 +60,17 @@ endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/embed/ProfilesText.inc
   CONTENT "${profile_arrays}constexpr BuiltinProfile kBuiltinProfiles[] = {\n${profile_table}};\n" @ONLY)
 
+# The GUI's fonts (gui/fonts, made by tools/fonts.py), one byte list each (gui/Fonts.cpp includes it).
+file(GLOB ETERPROTO_FONT_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gui/fonts/*.ttf)
+set(font_arrays "")
+foreach(font_file ${ETERPROTO_FONT_FILES})
+  get_filename_component(font_name ${font_file} NAME_WLE)
+  string(MAKE_C_IDENTIFIER "kFont_${font_name}" font_id)
+  eterproto_bytes(${font_file} font_bytes)
+  string(APPEND font_arrays "constexpr unsigned char ${font_id}[] = {\n${font_bytes}\n};\n")
+endforeach()
+file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/embed/FontsData.inc CONTENT "${font_arrays}" @ONLY)
+
 file(GLOB ETERPROTO_APP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/app/*.cpp)
 list(FILTER ETERPROTO_APP_SOURCES EXCLUDE REGEX ".*/main\\.cpp$")
 add_library(eterproto_app_core STATIC ${ETERPROTO_APP_SOURCES})
@@ -117,6 +128,7 @@ file(GLOB ETERPROTO_GUI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gu
 add_executable(eterproto_gui WIN32 ${ETERPROTO_GUI_SOURCES})
 set_target_properties(eterproto_gui PROPERTIES OUTPUT_NAME eterproto-gui)
 target_compile_definitions(eterproto_gui PRIVATE _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(eterproto_gui PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/embed)
 target_link_libraries(eterproto_gui PRIVATE eterproto_app_core imgui::imgui d3d11 dxgi d3dcompiler ole32 shell32 uuid windowscodecs)
 eterproto_add_resources(eterproto_gui "EterProto ReMIX GUI" eterproto-gui)
 

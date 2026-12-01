@@ -2,7 +2,7 @@
 
 namespace eterproto::gui {
 
-// Small icons drawn with lines (the font has no icon glyphs).
+// Lucide icons, merged into the text fonts (gui/IconCodes.h; tools/fonts.py picks them).
 enum class Icon
 {
     Filter,
@@ -10,9 +10,29 @@ enum class Icon
     Plus,
     Cross,
     Check,
+    Folder,
+    FolderOpen,
+    File,
+    FilePlus,
+    Globe,
+    Box,
+    Package,
+    Save,
+    Search,
+    ChevronDown,
+    Info,
+    Trash,
+    Clock,
+    Minus,
+    Reload,
+    Undo,
+    Redo,
 };
 
-// A button with a small drawn icon before its label; with an empty label, a square button holding just the icon.
+// The icon as UTF-8, to draw with any text font (or IconFont() for a large one).
+const char* IconGlyph(Icon icon);
+
+// A button with an icon before its label; with an empty label, a square button holding just the icon.
 // active: drawn pressed (a panel it opens is open). True when clicked.
 bool IconButton(const char* id, const char* label, Icon icon, bool active = false);
 

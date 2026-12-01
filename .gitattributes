@@ -23,3 +23,5 @@
 
 ### proto txt samples: byte-exact (CRLF, code-page names), never normalised
 package/samples/**/*.txt -text
+*.ttf binary
+*.webp binary

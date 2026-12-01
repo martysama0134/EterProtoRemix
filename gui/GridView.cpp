@@ -518,19 +518,8 @@ std::size_t CurrentCell(const ProtoTab& tab)
     return order.empty() ? kNoColumn : order.front();
 }
 
-enum class BarIcon
-{
-    Plus,
-    Minus,
-    Check,
-    Cross,
-    Reload,
-    Undo,
-    Redo,
-};
-
 // A small icon button of the row bar; true when clicked and enabled.
-bool BarButton(const char* id, BarIcon icon, bool enabled, const char* tooltip)
+bool BarButton(const char* id, Icon icon, bool enabled, const char* tooltip)
 {
     const auto size = ImGui::GetFrameHeight();
     ImGui::BeginDisabled(!enabled);
@@ -541,53 +530,10 @@ bool BarButton(const char* id, BarIcon icon, bool enabled, const char* tooltip)
     auto* const draw = ImGui::GetWindowDrawList();
     if (hovered && enabled)
         draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered), 3.0f);
-    const auto colour = ImGui::GetColorU32(ImGuiCol_Text);
-    const ImVec2 c{ (min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f };
-    const auto r = size * 0.27f;
-    const auto thick = std::max(1.5f, size * 0.09f);
-    switch (icon)
-    {
-    case BarIcon::Plus:
-        draw->AddLine({ c.x - r, c.y }, { c.x + r, c.y }, colour, thick);
-        draw->AddLine({ c.x, c.y - r }, { c.x, c.y + r }, colour, thick);
-        break;
-    case BarIcon::Minus:
-        draw->AddLine({ c.x - r, c.y }, { c.x + r, c.y }, colour, thick);
-        break;
-    case BarIcon::Check:
-    {
-        const ImVec2 points[] = { { c.x - r, c.y }, { c.x - r * 0.3f, c.y + r * 0.7f }, { c.x + r, c.y - r * 0.7f } };
-        draw->AddPolyline(points, 3, colour, ImDrawFlags_None, thick);
-        break;
-    }
-    case BarIcon::Cross:
-        draw->AddLine({ c.x - r * 0.8f, c.y - r * 0.8f }, { c.x + r * 0.8f, c.y + r * 0.8f }, colour, thick);
-        draw->AddLine({ c.x - r * 0.8f, c.y + r * 0.8f }, { c.x + r * 0.8f, c.y - r * 0.8f }, colour, thick);
-        break;
-    case BarIcon::Reload:
-    {
-        constexpr auto start = -1.2f;
-        constexpr auto end = 3.9f;
-        draw->PathArcTo(c, r, start, end, 16);
-        draw->PathStroke(colour, ImDrawFlags_None, thick);
-        // The arrow head at the start of the arc, pointing along it.
-        const ImVec2 tip{ c.x + r * std::cos(start), c.y + r * std::sin(start) };
-        draw->AddTriangleFilled({ tip.x + r * 0.55f, tip.y }, { tip.x - r * 0.15f, tip.y - r * 0.5f }, { tip.x - r * 0.15f, tip.y + r * 0.5f }, colour);
-        break;
-    }
-    case BarIcon::Undo:
-    case BarIcon::Redo:
-    {
-        // A hook: an arc over the top, its arrow head pointing left (undo) or right (redo).
-        const auto side = icon == BarIcon::Undo ? -1.0f : 1.0f;
-        const ImVec2 centre{ c.x, c.y + r * 0.35f };
-        draw->PathArcTo(centre, r * 0.85f, 3.14159f + 0.2f, 2 * 3.14159f - 0.2f, 12);
-        draw->PathStroke(colour, ImDrawFlags_None, thick);
-        const ImVec2 tip{ centre.x + side * r * 0.85f * std::cos(0.2f), centre.y + r * 0.85f * std::sin(0.2f) - r * 0.1f };
-        draw->AddTriangleFilled({ tip.x - r * 0.45f, tip.y - r * 0.05f }, { tip.x + r * 0.45f, tip.y - r * 0.05f }, { tip.x, tip.y + r * 0.5f }, colour);
-        break;
-    }
-    }
+    const auto* const glyph = IconGlyph(icon);
+    const auto glyphSize = ImGui::CalcTextSize(glyph);
+    draw->AddText({ std::floor((min.x + max.x - glyphSize.x) * 0.5f), std::floor((min.y + max.y - glyphSize.y) * 0.5f) },
+        ImGui::GetColorU32(ImGuiCol_Text), glyph);
     ImGui::EndDisabled();
     if (hovered)
         ImGui::SetTooltip("%s", tooltip);
@@ -604,20 +550,20 @@ void DrawRowBar(App& app, ProtoTab& tab)
     const auto current = tab.current < table.Size() && !table.Deleted(tab.current);
     const auto anySelected = current || std::any_of(tab.selected.begin(), tab.selected.end(), [](char s) { return s != 0; });
     // While a new row is open only its check mark and cross work: add it or drop it first.
-    if (BarButton("##new", BarIcon::Plus, keyed && !draft, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
+    if (BarButton("##new", Icon::Plus, keyed && !draft, "New row (Insert): the first free vnum after the current row, last in the grid until added"))
         app.Guard([&] { app.NewRow(tab); });
-    if (BarButton("##delete", BarIcon::Minus, anySelected && !draft, "Delete the selected rows (asks first; Ctrl+Delete deletes at once)"))
+    if (BarButton("##delete", Icon::Minus, anySelected && !draft, "Delete the selected rows (asks first; Ctrl+Delete deletes at once)"))
         app.Guard([&] { app.AskDeleteRows(tab); });
-    if (BarButton("##post", BarIcon::Check, draft, "Add the new row: it takes its place in vnum order"))
+    if (BarButton("##post", Icon::Check, draft, "Add the new row: it takes its place in vnum order"))
         app.Guard([&] { app.CommitDraft(tab); });
-    if (BarButton("##cancel", BarIcon::Cross, draft, "Drop the new row"))
+    if (BarButton("##cancel", Icon::Cross, draft, "Drop the new row"))
         app.Guard([&] { app.CancelDraft(tab); });
-    if (BarButton("##reload", BarIcon::Reload, !draft, "Reload the files from disk (asks about unsaved edits first)"))
+    if (BarButton("##reload", Icon::Reload, !draft, "Reload the files from disk (asks about unsaved edits first)"))
         app.Guard([&] { app.ReloadFiles(); });
     ImGui::SameLine(0.0f, ImGui::GetFontSize());
-    if (BarButton("##undo", BarIcon::Undo, table.UndoDepth() > 0, "Undo (Ctrl+Z)"))
+    if (BarButton("##undo", Icon::Undo, table.UndoDepth() > 0, "Undo (Ctrl+Z)"))
         app.Guard([&] { tab.Table().Undo(); });
-    if (BarButton("##redo", BarIcon::Redo, table.RedoDepth() > 0, "Redo (Ctrl+Y)"))
+    if (BarButton("##redo", Icon::Redo, table.RedoDepth() > 0, "Redo (Ctrl+Y)"))
         app.Guard([&] { tab.Table().Redo(); });
     ImGui::AlignTextToFramePadding();
     // A button may have just added or dropped the draft.
