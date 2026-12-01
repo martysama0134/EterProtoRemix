@@ -94,7 +94,8 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
     the workspace; otherwise the names are saved into the tab's names file. The dropped file is never written.
 - File > Close closes every open file (asking first about unsaved changes) and leaves the window empty, as at start.
 - One tab per proto: sort by any column, search by vnum, range or name (Edit > Find, Ctrl+F), filter with a `Where` line
-  (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits.
+  (`LEVEL >= 20 AND AI_FLAG HAS AGGR`), and tick "changed only" to see your edits. The Where line (and Mass update's
+  statement) is coloured as you type: keywords, columns, values, numbers, strings, and in red what can't be read.
 - **Filter** at the end of the Where line opens the condition builder, for those who'd rather not type it: rows of
   column, operator (`=`, `<`, contains, begins with, is empty, is between, is in list, has...: only those the column
   can run) and value. The `...` after a value lists the column's tokens or the values its rows have, with a search
@@ -134,8 +135,9 @@ and profile as `eterproto-cli` run in that folder. You can also drop a folder on
   choice.
 - View > Theme: Auto (the default: Neon Noir when Windows apps are dark, Porcelain Rose when they are light; it
   switches with Windows), Neon Noir (violet black, rose and cyan), Jade Night (ink teal and jade), Ember Forge
-  (warm charcoal and orange), Porcelain Vermilion and Porcelain Rose (light) or Classic Blue (the earlier look). Each has its own font, bundled in
-  the exe; Segoe UI draws what a font lacks (Cyrillic, Greek, Arabic) and Malgun Gothic the Korean names. Remembered.
+  (warm charcoal and orange), Porcelain Vermilion and Porcelain Rose (light) or Classic Blue (the earlier look). Each
+  has its own font, bundled in the exe; Segoe UI draws what a font lacks (Cyrillic, Greek, Arabic) and Malgun Gothic
+  the Korean names. Remembered.
 - The grid shows the type as a coloured pill and each flag as a small chip; the selected rows have an accent bar.
 - Tools > Mass update (Ctrl+M) is `eterproto-cli update` with a form and a live preview of every cell it changes.
   It works on the filtered or the selected rows, and Apply is one undo step. Where... next to the statement opens the

@@ -4,21 +4,25 @@
 
 - **GUI: a new look.** Five themes, each with its own font: **Neon Noir** (violet black, rose and cyan),
   **Jade Night** (ink teal and jade), **Ember Forge** (warm charcoal and ember orange), and two light ones,
-  **Porcelain Vermilion** and **Porcelain Rose**; **Classic Blue** keeps the look from before. Slate, Amber, Black and Light
-  are gone: a saved Light opens as Porcelain Vermilion, the others as Auto. **Auto**, the default, follows Windows'
-  light / dark setting for apps: Neon Noir when dark, Porcelain Rose when light, switching as Windows does.
-- **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans (renamed EterProto Sans in its cut-down
-  copy, as its licence asks), Space Grotesk and JetBrains Mono (SIL Open Font License) and Lucide icons (ISC). Segoe UI still draws what a theme's font lacks (Cyrillic, Greek,
-  Arabic) and Malgun Gothic the Korean names.
+  **Porcelain Vermilion** and **Porcelain Rose**; **Classic Blue** keeps the look from before. Slate, Amber, Black and
+  Light are gone: a saved Light opens as Porcelain Vermilion, the others as Auto. **Auto**, the default, follows
+  Windows' light / dark setting for apps: Neon Noir when dark, Porcelain Rose when light, switching as Windows does.
+- **GUI: fonts and icons in the exe:** Manrope, Plus Jakarta Sans, IBM Plex Sans (renamed EterProto Sans in its
+  cut-down copy, as its licence asks), Space Grotesk and JetBrains Mono (SIL Open Font License) and Lucide icons (ISC).
+  Segoe UI still draws what a theme's font lacks (Cyrillic, Greek, Arabic) and Malgun Gothic the Korean names.
 - **GUI: start screen** with the four ways in as cards, the recent folders and files with what each is (folder,
   packed, txt, names, the profile), the themes in their own colours and the Edit cells switch.
 - **GUI: header** under the menu: the workspace's name (its path on hover), item_proto / mob_proto as a switch with
-  their row counts, the unsaved edits and **Save** (every changed file, like Ctrl+Shift+S). Profile, code page and
+  their row counts, the unsaved edits and **Save** (every changed file, like Ctrl+Shift+S, and the txt of packed files
+  just opened). Profile, code page and
   Country are rounded pills; the status line has coloured dots for unsaved edits and the check.
 - **GUI: grid** with the type as a coloured pill (weapons, armor, usable, materials; monsters, NPCs, stones) and each
   flag as a small chip; the selected rows have an accent bar. While a condition is in force (or the builder is open)
   Filter and the Where line light up in the accent, so a filtered grid shows it.
 - **GUI: edit panel** headed by the vnum, the type and new / edited, then the name big and the Korean name.
+- **GUI: syntax colours** in the Where line and in Mass update's statement as you type: keywords, columns, values,
+  numbers, strings, and in red what the parser would refuse (an unknown character, an unclosed string).
+- **GUI:** Mass update, Duplicate rows, the country counts and the issues use the theme's colours; Clear has an icon.
 
 ## 2.5.0
 
