@@ -26,7 +26,8 @@ constexpr char32_t kMinus = 0xE11F;   // minus
 constexpr char32_t kReload = 0xE148;   // refresh-cw
 constexpr char32_t kUndo = 0xE2A0;   // undo-2
 constexpr char32_t kRedo = 0xE29F;   // redo-2
+constexpr char32_t kFilterX = 0xE3B8;   // filter-x
 constexpr char32_t kFirst = 0xE04B;
-constexpr char32_t kLast = 0xE2A0;
+constexpr char32_t kLast = 0xE3B8;
 
 }

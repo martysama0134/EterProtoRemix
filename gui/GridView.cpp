@@ -320,7 +320,8 @@ void DrawFilterBar(App& app, ProtoTab& tab)
             order.empty() ? "" : "\nSorted by ", order.c_str());
     }
     ImGui::SameLine();
-    if (ImGui::Button("Clear"))
+    // Its icon takes room from the row count's slack on the right, so the line keeps its other positions.
+    if (IconButton("##clear", "Clear", Icon::FilterX))
     {
         tab.search[0] = tab.where[0] = tab.vnumFrom[0] = tab.vnumTo[0] = tab.levelFrom[0] = tab.levelTo[0] = 0;
         for (auto& filter : tab.enumFilters)

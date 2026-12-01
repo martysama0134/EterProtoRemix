@@ -25,8 +25,8 @@ namespace ic = icon_codes;
 constexpr std::array kGlyphs{ Encode(ic::kFilter), Encode(ic::kSort), Encode(ic::kPlus), Encode(ic::kCross), Encode(ic::kCheck),
     Encode(ic::kFolder), Encode(ic::kFolderOpen), Encode(ic::kFile), Encode(ic::kFilePlus), Encode(ic::kGlobe), Encode(ic::kBox),
     Encode(ic::kPackage), Encode(ic::kSave), Encode(ic::kSearch), Encode(ic::kChevronDown), Encode(ic::kInfo), Encode(ic::kTrash),
-    Encode(ic::kClock), Encode(ic::kMinus), Encode(ic::kReload), Encode(ic::kUndo), Encode(ic::kRedo) };
-static_assert(kGlyphs.size() == static_cast<std::size_t>(Icon::Redo) + 1);
+    Encode(ic::kClock), Encode(ic::kMinus), Encode(ic::kReload), Encode(ic::kUndo), Encode(ic::kRedo), Encode(ic::kFilterX) };
+static_assert(kGlyphs.size() == static_cast<std::size_t>(Icon::FilterX) + 1);
 
 }
 

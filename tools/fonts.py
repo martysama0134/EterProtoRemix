@@ -37,6 +37,7 @@ ICONS = [
     ('Globe', 'globe'), ('Box', 'box'), ('Package', 'package'), ('Save', 'save'), ('Search', 'search'),
     ('ChevronDown', 'chevron-down'), ('Info', 'info'), ('Trash', 'trash-2'), ('Clock', 'clock'),
     ('Minus', 'minus'), ('Reload', 'refresh-cw'), ('Undo', 'undo-2'), ('Redo', 'redo-2'),
+    ('FilterX', 'filter-x'),
 ]
 WEIGHT_NAMES = {400: 'Regular', 700: 'Bold'}
 
@@ -66,8 +67,9 @@ def main():
         data = fetch(GOOGLE + folder + '/' + urllib.request.quote(file))
         (OUT / f'OFL-{name}.txt').write_bytes(fetch(GOOGLE + folder + '/OFL.txt'))
         for weight in weights:
-            font = TTFont(io.BytesIO(data))
+            font = TTFont(io.BytesIO(data), recalcTimestamp=False)
             font = instancer.instantiateVariableFont(font, {'wght': weight, **fixed})
+            font.recalcTimestamp = False   # same bytes on every run
             subset_font(font, text_unicodes)
             path = OUT / f'{name}-{WEIGHT_NAMES[weight]}.ttf'
             font.save(path)
@@ -75,7 +77,7 @@ def main():
 
     info = json.loads(fetch(LUCIDE + 'font/info.json'))
     codes = {ours: int(info[lucide]['encodedCode'].lstrip('\\'), 16) for ours, lucide in ICONS}
-    font = TTFont(io.BytesIO(fetch(LUCIDE + 'font/lucide.ttf')))
+    font = TTFont(io.BytesIO(fetch(LUCIDE + 'font/lucide.ttf')), recalcTimestamp=False)
     subset_font(font, list(codes.values()))
     font.save(OUT / 'Lucide.ttf')
     (OUT / 'LICENSE-Lucide.txt').write_bytes(fetch(LUCIDE + 'LICENSE'))

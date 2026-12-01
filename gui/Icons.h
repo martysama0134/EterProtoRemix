@@ -27,6 +27,7 @@ enum class Icon
     Reload,
     Undo,
     Redo,
+    FilterX,
 };
 
 // The icon as UTF-8, to draw with any text font (or IconFont() for a large one).
