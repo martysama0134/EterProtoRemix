@@ -15,11 +15,13 @@ namespace eterproto::gui {
 void LoadFonts(ImGuiIO& io, float scale, app::ThemeFont font);
 // The body font at the same size in bold (Latin, Cyrillic, Greek; no Hangul).
 ImFont* BoldFont();
+// The body font at 13 px (no Hangul): section labels, tags, chips.
+ImFont* SmallFont();
 // The bold font at twice the size, for the start screen's title.
 ImFont* TitleFont();
 // JetBrains Mono, a little smaller: numbers and the version.
 ImFont* MonoFont();
-// Lucide icons at 22 px, for the start screen's cards.
+// Lucide icons at 40 px, for the start screen (drawn smaller on its cards).
 ImFont* IconFont();
 // True when the font draws every character of the text (bold and title fonts lack Hangul).
 bool FontHasGlyphs(ImFont* font, std::string_view utf8);

@@ -61,6 +61,7 @@ std::string FontPath(const char* file)
 }
 
 ImFont* g_bold = nullptr;
+ImFont* g_small = nullptr;
 ImFont* g_title = nullptr;
 ImFont* g_mono = nullptr;
 ImFont* g_icons = nullptr;
@@ -146,6 +147,11 @@ ImFont* BoldFont()
     return g_bold;
 }
 
+ImFont* SmallFont()
+{
+    return g_small;
+}
+
 ImFont* TitleFont()
 {
     return g_title;
@@ -211,13 +217,20 @@ void LoadFonts(ImGuiIO& io, float scale, app::ThemeFont font)
     else
         g_bold = body;
 
+    const auto smallSize = 13.0f * scale;
+    g_small = family ? AddMemory(io, family->regular, smallSize, text, false) : AddFile(io, "segoeui.ttf", smallSize, text, false);
+    if (g_small && family)
+        AddFile(io, "segoeui.ttf", smallSize, text, true);
+    if (!g_small)
+        g_small = body;
+
     const auto titleSize = 34.0f * scale;
     g_title = family ? AddMemory(io, family->bold, titleSize, text, false) : AddFile(io, "seguisb.ttf", titleSize, text, false);
     g_mono = AddMemory(io, Of(kFont_JetBrainsMono_Regular), 14.0f * scale, text, false);
     {
         ImFontConfig config;
         config.FontDataOwnedByAtlas = false;
-        g_icons = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kFont_Lucide), static_cast<int>(sizeof(kFont_Lucide)), 22.0f * scale,
+        g_icons = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kFont_Lucide), static_cast<int>(sizeof(kFont_Lucide)), 40.0f * scale,
             &config, kIconRanges);
     }
     io.FontDefault = body;

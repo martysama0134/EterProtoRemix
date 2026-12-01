@@ -4,6 +4,7 @@
 #include "Flags.h"
 #include "CellEdit.h"
 #include "Fonts.h"
+#include "Icons.h"
 #include "GridView.h"
 #include "IssuesPanel.h"
 #include "Theme.h"
@@ -33,6 +34,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
@@ -2164,184 +2166,310 @@ void App::OpenRecent(const std::string& path)
 
 void App::DrawStart()
 {
-    const auto font = ImGui::GetFontSize();
+    const auto& t = CurrentTheme();
+    const auto em = ImGui::GetFontSize();
     const auto& style = ImGui::GetStyle();
     ImGui::BeginChild("start", { 0, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() });
-    const auto width = std::min(ImGui::GetContentRegionAvail().x - font * 2, font * 56);
-    const auto left = std::max(font, (ImGui::GetContentRegionAvail().x - width) * 0.5f);
+    auto* const draw = ImGui::GetWindowDrawList();
+    const auto origin = ImGui::GetCursorScreenPos();
+    const auto avail = ImGui::GetContentRegionAvail();
+    const auto width = std::min(avail.x - em * 2, em * 60);
+    const auto left = origin.x + std::max(em, (avail.x - width) * 0.5f);
+    auto* const body = ImGui::GetFont();
+    auto* const label = SmallFont();   // "small" is a Windows macro
+    auto* const bold = BoldFont();
+    auto* const icons = IconFont();
+    const auto text = [&](ImFont* font, ImVec2 at, unsigned colour, const char* s, float wrap = 0.0f, float alpha = 1.0f) {
+        draw->AddText(font, font->FontSize, at, Col(colour, alpha), s, nullptr, wrap);
+    };
+    const auto icon = [&](Icon which, float size, ImVec2 centre, unsigned colour) {
+        const auto* const glyph = IconGlyph(which);
+        const auto extent = icons->CalcTextSizeA(size, FLT_MAX, 0.0f, glyph);
+        draw->AddText(icons, size, { std::floor(centre.x - extent.x * 0.5f), std::floor(centre.y - extent.y * 0.5f) }, Col(colour), glyph);
+    };
 
-    ImGui::Dummy({ 0, font * 1.5f });
-    ImGui::SetCursorPosX(left);
-    auto* const title = TitleFont();
-    if (title)
-        ImGui::PushFont(title);
-    ImGui::TextUnformatted("EterProto ReMIX");
-    if (title)
-        ImGui::PopFont();
-    ImGui::SetCursorPosX(left);
-    ImGui::TextDisabled("item_proto / mob_proto: txt files, client binaries and SQL  -  %s", ETERPROTO_VERSION);
-    ImGui::Dummy({ 0, font });
+    // The band across the window under the menu, in the theme's two band colours.
+    const auto bandTop = origin.y - style.WindowPadding.y;
+    const auto bandBottom = bandTop + em * 14;
+    {
+        const auto* const viewport = ImGui::GetMainViewport();
+        draw->PushClipRectFullScreen();
+        draw->AddRectFilledMultiColor({ viewport->WorkPos.x, bandTop }, { viewport->WorkPos.x + viewport->WorkSize.x, bandBottom }, Col(t.bandFrom),
+            Col(t.bandTo), Col(t.bandTo), Col(t.bandFrom));
+        draw->AddLine({ viewport->WorkPos.x, bandBottom }, { viewport->WorkPos.x + viewport->WorkSize.x, bandBottom }, Col(t.line));
+        draw->PopClipRect();
+    }
+    const auto logo = em * 4.75f;
+    const ImVec2 logoMin{ left, bandBottom - em * 1.9f - logo };
+    draw->AddRectFilled(logoMin, { logoMin.x + logo, logoMin.y + logo }, Col(t.accent), em * 1.25f);
+    icon(Icon::Box, em * 2.5f, { logoMin.x + logo * 0.5f, logoMin.y + logo * 0.5f }, t.onAccent);
+    {
+        auto* const title = TitleFont();
+        const auto x = logoMin.x + logo + em * 1.4f;
+        const auto subtitleY = bandBottom - em * 1.9f - body->FontSize;
+        const auto titleY = subtitleY - em * 0.5f - title->FontSize;
+        text(title, { x, titleY }, t.text, "EterProto ");
+        const auto first = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, "EterProto ").x;
+        text(title, { x + first, titleY }, t.accentText, "ReMIX");
+        const auto titleWidth = first + title->CalcTextSizeA(title->FontSize, FLT_MAX, 0.0f, "ReMIX").x;
+        auto* const mono = MonoFont();
+        const auto version = mono->CalcTextSizeA(mono->FontSize, FLT_MAX, 0.0f, ETERPROTO_VERSION);
+        const ImVec2 pillMin{ x + titleWidth + em * 0.75f, titleY + (title->FontSize - version.y) * 0.5f - em * 0.2f };
+        const ImVec2 pillMax{ pillMin.x + version.x + em * 1.1f, pillMin.y + version.y + em * 0.4f };
+        draw->AddRectFilled(pillMin, pillMax, Col(t.raised), em);
+        draw->AddRect(pillMin, pillMax, Col(t.line), em);
+        text(mono, { pillMin.x + em * 0.55f, pillMin.y + em * 0.2f }, t.muted, ETERPROTO_VERSION);
+        text(body, { x, subtitleY }, t.text2, "Edit item_proto and mob_proto: txt files, client binaries and SQL, in one place.");
+    }
 
+    // The four ways in, as cards; the first one filled with the accent.
     struct Action
     {
-        const char* label;
+        const char* title;
         const char* hint;
+        const char* key;
+        Icon icon;
         After after;   // None: pick a file
     };
     static constexpr Action kActions[] = {
-        { "Open folder...", "A workspace with item_proto.txt / mob_proto.txt. Ctrl+O", After::Pick },
-        { "Open file...", "A packed item_proto / mob_proto, one of their txt files or a names file.", After::None },
-        { "New workspace...", "Empty txt files of a profile, to fill from scratch. Ctrl+N", After::New },
-        { "Unpack client locales...", "Every country of a client into one shared txt and the names per country.", After::Import },
+        { "Open folder", "A workspace with item_proto.txt and mob_proto.txt, or a country layout.", "Ctrl+O", Icon::FolderOpen, After::Pick },
+        { "Open file", "A packed item_proto / mob_proto, one of their txt files or a names file.", "", Icon::File, After::None },
+        { "New workspace", "Empty txt files of a profile, ready to fill from scratch.", "Ctrl+N", Icon::FilePlus, After::New },
+        { "Unpack client locales", "Every country of a client into one shared txt and the names per country.", "", Icon::Globe, After::Import },
     };
-    const auto gap = style.ItemSpacing.x * 2;
-    const ImVec2 size((width - gap * 3) / 4, font * 3.0f);
-    const auto top = ImGui::GetCursorPosY();
-    auto bottom = top;
+    const auto gap = em * 0.875f;
+    const auto cardsTop = bandBottom + em * 1.75f;
+    const ImVec2 card((width - gap * 3) / 4, em * 10.5f);
+    const auto pad = em;
     for (std::size_t i = 0; i < std::size(kActions); ++i)
     {
         const auto& action = kActions[i];
-        const auto x = left + static_cast<float>(i) * (size.x + gap);
-        ImGui::SetCursorPos({ x, top });
-        if (ImGui::Button(action.label, size))
+        const auto primary = i == 0;
+        const ImVec2 min{ left + static_cast<float>(i) * (card.x + gap), cardsTop };
+        const ImVec2 max{ min.x + card.x, min.y + card.y };
+        ImGui::SetCursorScreenPos(min);
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::InvisibleButton("##action", card))
             Guard([&] {
                 if (action.after != After::None)
                     Request(action.after);
                 else if (const auto file = PickFile(window_, L"Open item_proto / mob_proto (packed), their .txt or a names file"))
                     OpenPath(*file);
             });
-        ImGui::SetCursorPos({ x, top + size.y + style.ItemSpacing.y });
-        ImGui::PushTextWrapPos(x + size.x);
-        ImGui::TextDisabled("%s", action.hint);
-        ImGui::PopTextWrapPos();
-        bottom = std::max(bottom, ImGui::GetCursorPosY());
-    }
-    ImGui::SetCursorPosY(bottom + font);
-
-    // The two ways to edit, said up front: the panel is off by default, so nobody has to find it in View.
-    ImGui::SetCursorPosX(left);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Edit cells");
-    ImGui::SameLine(0, gap);
-    if (ImGui::RadioButton("In the grid", !settings_.editPanel))
-        ShowEditPanel(false);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Like a database tool: double-click, Enter or type on a cell; types and flags have a list under the cell's arrow.");
-    ImGui::SameLine(0, gap);
-    if (ImGui::RadioButton("In the grid + edit panel", settings_.editPanel))
-        ShowEditPanel(true);
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Also a panel on the right with every field of the current row, grouped, flags as chips.");
-    ImGui::SameLine(0, gap);
-    ImGui::TextDisabled("View > Edit panel (Ctrl+E) switches it later.");
-    ImGui::Dummy({ 0, font * 0.5f });
-
-    ImGui::SetCursorPosX(left);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Recent");
-    if (!settings_.recent.empty())
-    {
-        const char* const clear = "Clear recent";
-        ImGui::SameLine(left + width - ImGui::CalcTextSize(clear).x - style.FramePadding.x * 2);
-        if (ImGui::Button(clear))
-        {
-            settings_.ClearRecent();
-            settings_.Save();
-        }
-    }
-    const auto rowHeight = font * 2.6f;
-    const auto wanted = rowHeight * static_cast<float>(std::max<std::size_t>(settings_.recent.size(), 1)) + style.WindowPadding.y * 2;
-    const auto themeBar = ImGui::GetFrameHeight() * 1.4f;
-    const auto listHeight = std::max(rowHeight, std::min(ImGui::GetContentRegionAvail().y - font * 4 - themeBar, wanted));
-    ImGui::SetCursorPosX(left);
-    ImGui::BeginChild("recent", { width, listHeight }, ImGuiChildFlags_Borders);
-    if (settings_.recent.empty())
-        ImGui::TextDisabled("Nothing opened yet: the folders and files you open show up here.");
-    const auto recents = settings_.recent;
-    for (std::size_t i = 0; i < recents.size(); ++i)
-    {
-        const auto& recent = recents[i];
-        const auto path = app::PathFromUtf8(recent);
-        std::error_code ec;
-        const auto exists = std::filesystem::exists(path, ec);
-        const auto isFolder = exists && std::filesystem::is_directory(path, ec);
-        const auto profile = settings_.recentProfiles.find(recent);
-        ImGui::PushID(static_cast<int>(i));
-        const auto start = ImGui::GetCursorPos();
-        const auto inner = ImGui::GetContentRegionAvail().x;
-        const auto removeWidth = ImGui::GetFrameHeight();
-        const auto flags = ImGuiSelectableFlags_AllowOverlap | (exists ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled);
-        if (ImGui::Selectable("##open", false, flags, { inner - removeWidth - style.ItemSpacing.x, rowHeight - style.ItemSpacing.y }))
-            Guard([&] { OpenRecent(recent); });
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", isFolder ? "Open this folder" : "Open this file");
-        ImGui::SetCursorPos({ start.x + style.FramePadding.x, start.y + style.FramePadding.y * 0.5f });
-        const auto name = PathToUtf8(path.filename()) + (isFolder ? "\\" : "");
-        if (exists)
-            ImGui::TextUnformatted(name.c_str());
-        else
-            ImGui::TextDisabled("%s  (missing)", name.c_str());
-        ImGui::SetCursorPosX(start.x + style.FramePadding.x);
-        ImGui::TextDisabled("%s", recent.c_str());
-        if (profile != settings_.recentProfiles.end())
-        {
-            const auto profileWidth = ImGui::CalcTextSize(profile->second.c_str()).x;
-            ImGui::SetCursorPos({ start.x + inner - removeWidth - style.ItemSpacing.x * 2 - profileWidth, start.y + style.FramePadding.y * 0.5f });
-            ImGui::TextDisabled("%s", profile->second.c_str());
-        }
-        ImGui::SetCursorPos({ start.x + inner - removeWidth, start.y + (rowHeight - style.ItemSpacing.y - removeWidth) * 0.5f });
-        if (ImGui::Button("x", { removeWidth, removeWidth }))
-        {
-            settings_.RemoveRecent(recent);
-            settings_.Save();
-        }
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Remove from the list (the files stay)");
-        ImGui::SetCursorPos({ start.x, start.y + rowHeight });
         ImGui::PopID();
+        const auto hovered = ImGui::IsItemHovered();
+        const auto rounding = em * 0.75f;
+        draw->AddRectFilled(min, max, Col(primary ? t.accent : hovered ? t.raised : t.panel), rounding);
+        if (primary && hovered)
+            draw->AddRectFilled(min, max, Col(0xffffff, 0.08f), rounding);
+        draw->AddRect(min, max, primary ? Col(t.accent) : hovered ? Col(t.accent, 0.6f) : Col(t.line), rounding);
+        const auto ink = primary ? t.onAccent : t.text;
+        const auto soft = primary ? t.onAccent : t.muted;
+        const auto tile = em * 2.25f;
+        const ImVec2 tileMin{ min.x + pad, min.y + pad };
+        draw->AddRectFilled(tileMin, { tileMin.x + tile, tileMin.y + tile }, primary ? Col(0x000000, 0.14f) : Col(t.raised), em * 0.625f);
+        icon(action.icon, em * 1.2f, { tileMin.x + tile * 0.5f, tileMin.y + tile * 0.5f }, primary ? t.onAccent : t.accentText);
+        const auto titleY = tileMin.y + tile + em * 0.625f;
+        text(bold, { min.x + pad, titleY }, ink, action.title);
+        text(label, { min.x + pad, titleY + bold->FontSize + em * 0.5f }, soft, action.hint, card.x - pad * 2, primary ? 0.85f : 1.0f);
+        if (*action.key)
+            text(MonoFont(), { min.x + pad, max.y - pad - MonoFont()->FontSize }, soft, action.key, 0.0f, primary ? 0.85f : 1.0f);
+    }
+
+    // Recent folders and files on the left, the look on the right.
+    const auto lowTop = cardsTop + card.y + em * 1.6f;
+    const auto sideWidth = em * 18.75f;
+    const auto columnGap = em * 1.25f;
+    const auto recentWidth = width - sideWidth - columnGap;
+    const auto listTop = lowTop + label->FontSize + em * 0.6f;
+    const auto bottom = origin.y + avail.y - em * 0.5f;
+    text(label, { left, lowTop }, t.muted, "RECENT");
+    {
+        const char* const hint = "or drop a folder or file on the window";
+        const auto hintWidth = label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, hint).x;
+        text(label, { left + recentWidth - hintWidth, lowTop }, t.muted, hint);
+        if (!settings_.recent.empty())
+        {
+            const char* const clear = "Clear";
+            const auto clearAt = ImVec2{ left + label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, "RECENT").x + em, lowTop };
+            ImGui::SetCursorScreenPos(clearAt);
+            const auto size = label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, clear);
+            if (ImGui::InvisibleButton("##clear", size))
+            {
+                settings_.ClearRecent();
+                settings_.Save();
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Empty the list (the files stay)");
+            text(label, clearAt, ImGui::IsItemHovered() ? t.accentText : t.muted, clear, 0.0f, 0.8f);
+        }
+    }
+    const auto rounding = em * 0.75f;
+    ImGui::SetCursorScreenPos({ left, listTop });
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, Rgb(t.panel));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, rounding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 });
+    ImGui::BeginChild("recent", { recentWidth, std::max(em * 4, bottom - listTop) }, ImGuiChildFlags_Borders);
+    {
+        auto* const list = ImGui::GetWindowDrawList();
+        const auto rowHeight = em * 3.4f;
+        if (settings_.recent.empty())
+        {
+            ImGui::SetCursorPos({ em, em });
+            ImGui::TextDisabled("Nothing opened yet: the folders and files you open show up here.");
+        }
+        const auto recents = settings_.recent;
+        for (std::size_t i = 0; i < recents.size(); ++i)
+        {
+            const auto& recent = recents[i];
+            const auto path = app::PathFromUtf8(recent);
+            std::error_code ec;
+            const auto exists = std::filesystem::exists(path, ec);
+            const auto isFolder = exists && std::filesystem::is_directory(path, ec);
+            const auto profile = settings_.recentProfiles.find(recent);
+            ImGui::PushID(static_cast<int>(i));
+            const auto rowMin = ImGui::GetCursorScreenPos();
+            const auto inner = ImGui::GetContentRegionAvail().x;
+            const auto removeSize = ImGui::GetFrameHeight();
+            const auto flags = ImGuiSelectableFlags_AllowOverlap | (exists ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled);
+            if (ImGui::Selectable("##open", false, flags, { inner, rowHeight }))
+                Guard([&] { OpenRecent(recent); });
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", isFolder ? "Open this folder" : "Open this file");
+            if (i > 0)
+                list->AddLine(rowMin, { rowMin.x + inner, rowMin.y }, Col(t.line));
+            const auto tile = em * 1.9f;
+            const ImVec2 tileMin{ rowMin.x + em * 0.875f, rowMin.y + (rowHeight - tile) * 0.5f };
+            list->AddRectFilled(tileMin, { tileMin.x + tile, tileMin.y + tile }, Col(t.raised), em * 0.5f);
+            const auto* const glyph = IconGlyph(isFolder ? Icon::Folder : Icon::File);
+            const auto glyphSize = ImGui::CalcTextSize(glyph);
+            list->AddText({ std::floor(tileMin.x + (tile - glyphSize.x) * 0.5f), std::floor(tileMin.y + (tile - glyphSize.y) * 0.5f) },
+                Col(i == 0 ? t.accentText : t.muted), glyph);
+            const auto textX = tileMin.x + tile + em * 0.75f;
+            const auto name = PathToUtf8(path.filename()) + (exists ? "" : "  (missing)");
+            auto* const nameFont = FontHasGlyphs(bold, name) ? bold : body;
+            const auto nameY = rowMin.y + (rowHeight - nameFont->FontSize - em * 1.1f) * 0.5f;
+            list->AddText(nameFont, nameFont->FontSize, { textX, nameY }, Col(exists ? t.text : t.muted), name.c_str());
+            auto* const pathFont = FontHasGlyphs(label, recent) ? label : body;
+            // The tag: what was opened, and the profile it opened with.
+            std::string tag = isFolder ? "folder" : path.extension() == ".txt" ? (recent.find("names") != std::string::npos ? "names" : "txt") : "packed";
+            if (profile != settings_.recentProfiles.end())
+                tag += " \xC2\xB7 " + profile->second;
+            const auto tagSize = label->CalcTextSizeA(label->FontSize, FLT_MAX, 0.0f, tag.c_str());
+            const auto tagRight = rowMin.x + inner - removeSize - em * 1.25f;
+            const ImVec2 tagMin{ tagRight - tagSize.x - em, rowMin.y + (rowHeight - tagSize.y) * 0.5f - em * 0.15f };
+            list->AddRectFilled(tagMin, { tagRight, tagMin.y + tagSize.y + em * 0.3f }, i == 0 ? Col(t.accent, 0.14f) : Col(t.raised), em);
+            list->AddText(label, label->FontSize, { tagMin.x + em * 0.5f, tagMin.y + em * 0.15f }, Col(i == 0 ? t.accentText : t.muted), tag.c_str());
+            list->PushClipRect({ textX, rowMin.y }, { tagMin.x - em * 0.5f, rowMin.y + rowHeight }, true);
+            list->AddText(pathFont, pathFont->FontSize, { textX, nameY + nameFont->FontSize + em * 0.2f }, Col(t.muted), recent.c_str());
+            list->PopClipRect();
+            ImGui::SetCursorScreenPos({ rowMin.x + inner - removeSize - em * 0.5f, rowMin.y + (rowHeight - removeSize) * 0.5f });
+            ImGui::PushStyleColor(ImGuiCol_Button, Rgb(t.raised, 0.0f));
+            if (IconButton("##remove", "", Icon::Cross))
+            {
+                settings_.RemoveRecent(recent);
+                settings_.Save();
+            }
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Remove from the list (the files stay)");
+            ImGui::SetCursorScreenPos({ rowMin.x, rowMin.y + rowHeight });
+            ImGui::PopID();
+        }
     }
     ImGui::EndChild();
-    ImGui::SetCursorPosX(left);
-    ImGui::TextDisabled("Or drop a folder, a packed item_proto / mob_proto, their txt or a names file on the window.");
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
 
-    // Themes as swatches in their own colours, one click to switch (also View > Theme).
-    ImGui::Dummy({ 0, font * 0.5f });
-    const auto barTop = ImGui::GetCursorPosY();
-    ImGui::SetCursorPos({ left, barTop + (themeBar - ImGui::GetTextLineHeight()) * 0.5f });
-    ImGui::TextUnformatted("Theme");
-    ImGui::SetCursorPosY(barTop);
+    // The look: themes in their own colours, and how cells are edited.
+    const auto sideLeft = left + recentWidth + columnGap;
+    text(label, { sideLeft, lowTop }, t.muted, "LOOK");
+    const auto boxPad = em * 0.875f;
+    const auto rowHeight = em * 2.2f;
+    const auto rowGap = em * 0.375f;
     const auto themes = Themes();
-    const auto labelWidth = ImGui::CalcTextSize("Theme").x + gap;
-    const ImVec2 swatch((width - labelWidth - gap * static_cast<float>(themes.size() - 1)) / static_cast<float>(themes.size()), themeBar);
-    auto* const draw = ImGui::GetWindowDrawList();
-    for (std::size_t i = 0; i < themes.size(); ++i)
+    const auto boxHeight = boxPad * 2 + static_cast<float>(themes.size()) * (rowHeight + rowGap) + em * 0.25f + label->FontSize + em * 0.5f
+        + ImGui::GetFrameHeight() + em * 0.4f;
+    const ImVec2 boxMin{ sideLeft, listTop };
+    draw->AddRectFilled(boxMin, { boxMin.x + sideWidth, boxMin.y + boxHeight }, Col(t.panel), rounding);
+    draw->AddRect(boxMin, { boxMin.x + sideWidth, boxMin.y + boxHeight }, Col(t.line), rounding);
+    auto y = boxMin.y + boxPad;
+    const auto rowWidth = sideWidth - boxPad * 2;
+    for (const auto& theme : themes)
     {
-        const auto& theme = themes[i];
-        ImGui::SameLine(left + labelWidth + static_cast<float>(i) * (swatch.x + gap));
+        const ImVec2 min{ boxMin.x + boxPad, y };
+        const ImVec2 max{ min.x + rowWidth, y + rowHeight };
+        ImGui::SetCursorScreenPos(min);
         ImGui::PushID(theme.id);
-        if (ImGui::InvisibleButton("##theme", swatch))
+        if (ImGui::InvisibleButton("##theme", { rowWidth, rowHeight }))
             UseTheme(theme);
         ImGui::PopID();
-        const auto min = ImGui::GetItemRectMin();
-        const auto max = ImGui::GetItemRectMax();
-        const auto rounding = style.FrameRounding + 3.0f;
         const auto current = settings_.theme == theme.id;
-        draw->AddRectFilled(min, max, ImGui::GetColorU32(Rgb(theme.bg)), rounding);
-        // Its name in its text colour, then a field and the accent as they look in that theme.
-        const auto inset = swatch.y * 0.25f;
-        const auto textSize = ImGui::CalcTextSize(theme.label);
-        draw->AddText({ min.x + inset * 2, min.y + (swatch.y - textSize.y) * 0.5f }, ImGui::GetColorU32(Rgb(theme.text)), theme.label);
-        const auto accentWidth = swatch.y * 0.6f;
-        // The field sample only when the name leaves room for it (a long name keeps just the accent).
-        if (min.x + inset * 3 + textSize.x <= max.x - inset * 2 - accentWidth * 2.5f)
-            draw->AddRectFilled({ max.x - inset * 2 - accentWidth * 2.5f, min.y + inset }, { max.x - inset * 2 - accentWidth, max.y - inset }, ImGui::GetColorU32(Rgb(theme.raised)), 2.0f);
-        draw->AddRectFilled({ max.x - inset - accentWidth, min.y + inset }, { max.x - inset, max.y - inset }, ImGui::GetColorU32(Rgb(theme.accent)), 2.0f);
         const auto hovered = ImGui::IsItemHovered();
-        if (current || hovered)
-            draw->AddRect(min, max, ImGui::GetColorU32(Rgb(theme.accent, current ? 1.0f : 0.6f)), rounding, 0, current ? 2.5f : 1.5f);
-        else
-            draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_Border), rounding);
+        if (current)
+            draw->AddRectFilled(min, max, Col(t.accent, 0.14f), em * 0.5f);
+        else if (hovered)
+            draw->AddRectFilled(min, max, Col(t.raised), em * 0.5f);
+        draw->AddRect(min, max, current ? Col(t.accent, 0.6f) : Col(t.line), em * 0.5f);
+        // Its ground, accent and highlight side by side.
+        const auto swatch = em;
+        const ImVec2 swatchMin{ min.x + em * 0.625f, min.y + (rowHeight - em * 1.4f) * 0.5f };
+        const unsigned colours[] = { theme.bg, theme.accent, theme.gold };
+        for (int k = 0; k < 3; ++k)
+        {
+            const ImVec2 a{ swatchMin.x + swatch * static_cast<float>(k), swatchMin.y };
+            draw->AddRectFilled(a, { a.x + swatch, a.y + em * 1.4f }, Col(colours[k]), k == 0 ? em * 0.375f : k == 2 ? em * 0.375f : 0.0f,
+                k == 0 ? ImDrawFlags_RoundCornersLeft : k == 2 ? ImDrawFlags_RoundCornersRight : ImDrawFlags_RoundCornersNone);
+        }
+        draw->AddRect(swatchMin, { swatchMin.x + swatch * 3, swatchMin.y + em * 1.4f }, Col(t.line), em * 0.375f);
+        text(body, { swatchMin.x + swatch * 3 + em * 0.75f, min.y + (rowHeight - body->FontSize) * 0.5f }, t.text, theme.label);
+        if (current)
+        {
+            const auto* const check = IconGlyph(Icon::Check);
+            const auto checkSize = ImGui::CalcTextSize(check);
+            draw->AddText({ max.x - em * 0.75f - checkSize.x, min.y + (rowHeight - checkSize.y) * 0.5f }, Col(t.accentText), check);
+        }
+        y += rowHeight + rowGap;
     }
+    y += em * 0.25f;
+    text(label, { boxMin.x + boxPad, y }, t.muted, "Edit cells");
+    y += label->FontSize + em * 0.5f;
+    // The two ways to edit, said up front: the panel is off by default, so nobody has to find it in View.
+    {
+        const auto segment = ImVec2{ rowWidth * 0.5f, ImGui::GetFrameHeight() };
+        draw->AddRectFilled({ boxMin.x + boxPad, y }, { boxMin.x + boxPad + rowWidth, y + segment.y }, Col(t.raised), em * 0.5f);
+        struct Choice
+        {
+            const char* label;
+            const char* tooltip;
+            bool panel;
+        };
+        static constexpr Choice kChoices[] = {
+            { "In the grid", "Like a database tool: double-click, Enter or type on a cell; types and flags have a list under the cell's arrow.", false },
+            { "+ edit panel", "Also a panel on the right with every field of the current row, grouped, flags as chips. View > Edit panel (Ctrl+E) switches it later.", true },
+        };
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto& choice = kChoices[k];
+            const ImVec2 min{ boxMin.x + boxPad + segment.x * static_cast<float>(k), y };
+            ImGui::SetCursorScreenPos(min);
+            ImGui::PushID(k);
+            if (ImGui::InvisibleButton("##edit", segment))
+                ShowEditPanel(choice.panel);
+            ImGui::PopID();
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", choice.tooltip);
+            const auto on = settings_.editPanel == choice.panel;
+            if (on)
+                draw->AddRectFilled({ min.x + 3, min.y + 3 }, { min.x + segment.x - 3, min.y + segment.y - 3 }, Col(t.panel), em * 0.375f);
+            auto* const font = on ? bold : body;
+            const auto size = font->CalcTextSizeA(font->FontSize, FLT_MAX, 0.0f, choice.label);
+            text(font, { std::floor(min.x + (segment.x - size.x) * 0.5f), std::floor(min.y + (segment.y - size.y) * 0.5f) }, on ? t.text : t.muted,
+                choice.label);
+        }
+    }
+    ImGui::SetCursorScreenPos({ left, std::max(bottom, boxMin.y + boxHeight) });
+    ImGui::Dummy({ 0, 0 });
     ImGui::EndChild();
 }
 

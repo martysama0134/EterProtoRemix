@@ -1,7 +1,7 @@
 # GUI start screen, recent list, Tools > Pack / Export SQL and File > New workspace, run hidden through tools/gui-test.ps1
 # (no real input, focus or user settings).
 #   .\tools\gui-tests\start.ps1 [-Release] [-Keep]
-# Checks: a theme swatch on the start screen switches the colours at once; the start screen's edit choice turns the edit panel on; its Open folder button opens a folder; after File > Close the folder is in the recent list and a
+# Checks: a theme swatch on the start screen switches the colours at once (and the font, between frames); the start screen's edit choice turns the edit panel on; its Open folder button opens a folder; after File > Close the folder is in the recent list and a
 # click there opens it again; Tools > Pack writes item_proto / mob_proto and Tools > Export SQL the .sql files; Ctrl+N
 # makes a workspace of another profile (r207) with empty txt files, Insert adds a row, Save and Ctrl+P
 # write it. Coordinates are for the default 1400x860 window.
@@ -24,34 +24,34 @@ function Run-Steps([string]$name, [string]$folder, [string]$steps) {
 New-Item -ItemType Directory -Force (Join-Path $work 'ws') | Out-Null
 Copy-Item (Join-Path $golden '*.txt') (Join-Path $work 'ws')
 
-# Start screen buttons at y 158: Open folder 357, Open file 585, New workspace 813, Unpack client locales 1041.
-# Edit cells: In the grid 326 249, In the grid + edit panel 424 249. Theme swatches at y 410: Dark 368, Slate 511,
-# Amber 654, Light 797, Black 940, Neon Noir 1084.
-# File > Close at 65 158; the first recent row at 600 328. Tools: Pack at 170 78, Export SQL at 170 98.
+# Start screen cards at y 357: Open folder 335, Open file 578, New workspace 821, Unpack client locales 1065.
+# Look box at x 1030: Jade Night 521, Ember Forge 563, Porcelain 604, Neon Noir 645, Classic 686; Edit cells: In the
+# grid 961 746, + edit panel 1097 746. The layout is in font units: it doesn't move with a theme's font.
+# File > Close at 65 158; the first recent row at 500 518. Tools: Pack at 170 78, Export SQL at 170 98.
 # New workspace form: Browse at 940 347, profile list at 665 393 with r207 at 460 460; Enter creates.
 Run-Steps 'start' $null @'
 frames 20
 shot {WORK}\1-start.png
-move 511 410
+move 1030 563
 frames 3
-click 511 410
+click 1030 563
 frames 5
-shot {WORK}\1-slate.png
-exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-slate.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x1d -or $p.G -ne 0x21 -or $p.B -ne 0x25) { exit 1 }"
-click 940 410
+shot {WORK}\1-ember.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-ember.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x12 -or $p.G -ne 0x10 -or $p.B -ne 0x0e) { exit 1 }"
+click 1030 604
 frames 5
-shot {WORK}\1-black.png
-exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-black.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x1e -or $p.G -ne 0x1e -or $p.B -ne 0x1e) { exit 1 }"
-click 1084 410
+shot {WORK}\1-porcelain.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-porcelain.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0xf4 -or $p.G -ne 0xf2 -or $p.B -ne 0xed) { exit 1 }"
+click 1030 645
 frames 5
-shot {WORK}\1-neonnoir.png
-exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-neonnoir.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x14 -or $p.G -ne 0x11 -or $p.B -ne 0x18) { exit 1 }"
-click 511 410
+shot {WORK}\1-neon.png
+exec powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; $b = [Drawing.Bitmap]::FromFile('{WORK}\1-neon.png'); $p = $b.GetPixel(5, 600); if ($p.R -ne 0x10 -or $p.G -ne 0x0c -or $p.B -ne 0x16) { exit 1 }"
+click 1030 521
 frames 5
-click 424 249
+click 1097 746
 frames 5
 pick {WORK}\ws
-click 357 158
+click 335 357
 frames 30
 shot {WORK}\1-panel.png
 click 20 11
@@ -59,9 +59,9 @@ frames 5
 click 65 158
 frames 10
 shot {WORK}\2-recent.png
-move 600 328
+move 500 518
 frames 3
-click 600 328
+click 500 518
 frames 30
 click 139 11
 frames 5
